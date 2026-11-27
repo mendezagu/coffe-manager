@@ -1,0 +1,138 @@
+<!-- Facturación electrónica. Nota: Bootstrap define p-3, gap-3, mb-3, border, etc. con !important: se usan valores explícitos -->
+<app-upgrade-wall *ngIf="plans.locked('invoicing'); else content" feature="invoicing" benefit="Emití facturas electrónicas de ARCA desde la misma app donde cobrás."></app-upgrade-wall>
+
+<ng-template #content>
+  <div class="grid max-w-[720px] gap-[24px] pb-[96px] sm:pb-[0px]">
+    <div *ngIf="loadError" role="alert" class="flex flex-wrap items-center gap-[12px] rounded-2xl bg-cafe-red-50 px-[16px] py-[12px] text-sm font-semibold text-cafe-red-700">
+      <span class="min-w-[200px] flex-1">{{ loadError }}</span>
+      <button type="button" (click)="load()" class="min-h-[44px] rounded-xl border-[1px] border-solid border-cafe-red-200 bg-white px-[14px] text-sm font-bold text-cafe-red-700">Reintentar</button>
+    </div>
+    <div *ngIf="!form && !loadError" class="mb-[0px] mt-[0px] text-sm text-sage-600">Cargando…</div>
+
+    <ng-container *ngIf="form && view">
+      <!-- Datos fiscales -->
+      <form (ngSubmit)="save()" #f="ngForm" class="rounded-2xl bg-white p-[20px] shadow-soft">
+        <div role="heading" aria-level="2" class="font-jakarta text-base font-bold text-sage-900">Datos para facturar</div>
+        <div class="mb-[16px] mt-[4px] text-sm text-sage-600">Tienen que coincidir con lo que figura en ARCA. Con tu condición se emiten {{ invoiceLetter }}.</div>
+
+        <div class="mb-[14px] mt-[0px] text-sm text-sage-600">Los campos con <span class="text-cafe-red-700">*</span> son obligatorios.</div>
+
+        <div class="grid gap-[14px] sm:grid-cols-2">
+          <label class="flex flex-col gap-[6px] text-sm font-semibold text-sage-700">
+            <span>Condición frente al IVA <span class="text-cafe-red-700" aria-hidden="true">*</span></span>
+            <select name="condition" [(ngModel)]="form.condition" required class="min-h-[44px] rounded-xl border-[1px] border-solid border-sage-300 bg-white px-[12px] text-sm font-normal text-sage-900 focus:outline-none focus:ring-2 focus:ring-cafe-green-700/25">
+              <option value="monotributo">Monotributo</option>
+              <option value="responsable_inscripto">Responsable inscripto</option>
+              <option value="exento">Exento</option>
+            </select>
+          </label>
+          <label class="flex flex-col gap-[6px] text-sm font-semibold text-sage-700">
+            <span>CUIT <span class="text-cafe-red-700" aria-hidden="true">*</span></span>
+            <input name="cuit" [(ngModel)]="form.cuit" required inputmode="numeric" maxlength="13" autocomplete="off" placeholder="Los 11 números"
+              class="min-h-[44px] rounded-xl border-[1px] border-solid border-sage-300 bg-white px-[12px] text-sm font-normal tabular-nums text-sage-900 focus:outline-none focus:ring-2 focus:ring-cafe-green-700/25" />
+          </label>
+          <label class="flex flex-col gap-[6px] text-sm font-semibold text-sage-700">
+            <span>Punto de venta <span class="text-cafe-red-700" aria-hidden="true">*</span></span>
+            <input name="pointOfSale" type="number" min="1" max="99998" step="1" [(ngModel)]="form.pointOfSale" required
+              class="min-h-[44px] rounded-xl border-[1px] border-solid border-sage-300 bg-white px-[12px] text-sm font-normal tabular-nums text-sage-900 focus:outline-none focus:ring-2 focus:ring-cafe-green-700/25" />
+            <span class="text-xs font-normal text-sage-500">El que creaste en ARCA para web services.</span>
+          </label>
+          <label class="flex flex-col gap-[6px] text-sm font-semibold text-sage-700">
+            <span>Razón social <span class="text-cafe-red-700" aria-hidden="true">*</span></span>
+            <input name="legalName" [(ngModel)]="form.legalName" required maxlength="120" placeholder="Como figura en ARCA"
+              class="min-h-[44px] rounded-xl border-[1px] border-solid border-sage-300 bg-white px-[12px] text-sm font-normal text-sage-900 focus:outline-none focus:ring-2 focus:ring-cafe-green-700/25" />
+          </label>
+          <label class="flex flex-col gap-[6px] text-sm font-semibold text-sage-700 sm:col-span-2">
+            <span>Domicilio comercial <span class="text-cafe-red-700" aria-hidden="true">*</span></span>
+            <input name="address" [(ngModel)]="form.address" required maxlength="160"
+              class="min-h-[44px] rounded-xl border-[1px] border-solid border-sage-300 bg-white px-[12px] text-sm font-normal text-sage-900 focus:outline-none focus:ring-2 focus:ring-cafe-green-700/25" />
+          </label>
+          <div class="flex flex-col gap-[6px] sm:col-span-2">
+            <label for="grossIncome" class="mb-[0px] text-sm font-semibold text-sage-700">Número de Ingresos Brutos <span class="text-cafe-red-700" aria-hidden="true">*</span></label>
+            <div id="grossIncomeHelp" class="text-xs font-normal leading-relaxed text-sage-600">
+              Es tu inscripción en el impuesto provincial (no es de ARCA): figura en la constancia de rentas de tu provincia. En muchos casos es el mismo número que el CUIT.
+            </div>
+            <input id="grossIncome" name="grossIncome" [(ngModel)]="form.grossIncome" required maxlength="40" aria-describedby="grossIncomeHelp" placeholder="Escribí el número o elegí una opción de abajo"
+              class="min-h-[44px] rounded-xl border-[1px] border-solid border-sage-300 bg-white px-[12px] text-sm font-normal text-sage-900 focus:outline-none focus:ring-2 focus:ring-cafe-green-700/25" />
+            <!-- Atajos para los casos comunes -->
+            <div class="flex flex-wrap gap-[8px]" role="group" aria-label="Completar Ingresos Brutos">
+              <button type="button" (click)="form.grossIncome = form.cuit" [disabled]="!form.cuit"
+                class="min-h-[36px] rounded-full border-[1px] border-solid border-sage-300 bg-white px-[14px] text-xs font-semibold text-sage-700 hover:bg-sage-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700 disabled:cursor-not-allowed disabled:opacity-50">Es mi mismo CUIT</button>
+              <button type="button" (click)="form.grossIncome = 'Exento'" [attr.aria-pressed]="form.grossIncome === 'Exento'"
+                class="min-h-[36px] rounded-full border-[1px] border-solid px-[14px] text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700"
+                [ngClass]="form.grossIncome === 'Exento' ? 'border-[#2ed0ab] bg-cafe-green-50 text-cafe-green-700' : 'border-sage-300 bg-white text-sage-700 hover:bg-sage-50'">Estoy exento</button>
+              <button type="button" (click)="form.grossIncome = 'No contribuyente'" [attr.aria-pressed]="form.grossIncome === 'No contribuyente'"
+                class="min-h-[36px] rounded-full border-[1px] border-solid px-[14px] text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700"
+                [ngClass]="form.grossIncome === 'No contribuyente' ? 'border-[#2ed0ab] bg-cafe-green-50 text-cafe-green-700' : 'border-sage-300 bg-white text-sage-700 hover:bg-sage-50'">No estoy inscripto</button>
+            </div>
+          </div>
+          <label class="flex flex-col gap-[6px] text-sm font-semibold text-sage-700">
+            <span>Inicio de actividades <span class="text-cafe-red-700" aria-hidden="true">*</span></span>
+            <input name="activityStart" type="date" [(ngModel)]="form.activityStart" required
+              class="min-h-[44px] rounded-xl border-[1px] border-solid border-sage-300 bg-white px-[12px] text-sm font-normal text-sage-900 focus:outline-none focus:ring-2 focus:ring-cafe-green-700/25" />
+            <span class="text-xs font-normal text-sage-500">La que figura en tu constancia de ARCA.</span>
+          </label>
+        </div>
+
+        <div *ngIf="saveError" role="alert" class="mb-[0px] mt-[12px] text-sm font-semibold text-cafe-red-700">{{ saveError }}</div>
+        <div *ngIf="f.invalid" role="status" class="mb-[0px] mt-[12px] text-sm font-semibold text-cafe-amber-800">Completá los campos obligatorios para poder guardar.</div>
+        <button type="submit" [disabled]="saving || f.invalid || !dirty"
+          class="mt-[16px] min-h-[44px] w-full rounded-xl bg-cafe-green-700 px-[20px] text-sm font-bold text-white transition-colors hover:bg-cafe-green-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">
+          {{ saving ? 'Guardando…' : 'Guardar datos fiscales' }}
+        </button>
+      </form>
+
+      <!-- Conexión con ARCA -->
+      <section class="rounded-2xl bg-white p-[20px] shadow-soft">
+        <div class="flex flex-wrap items-center justify-between gap-[10px]">
+          <div role="heading" aria-level="2" class="font-jakarta text-base font-bold text-sage-900">Conexión con ARCA</div>
+          <span class="rounded-full px-[12px] py-[5px] text-xs font-bold" [ngClass]="view.server.env === 'produccion' ? 'bg-cafe-green-50 text-cafe-green-700' : 'bg-cafe-amber-50 text-cafe-amber-800'">
+            {{ view.server.env === 'produccion' ? 'Facturación real' : 'Entorno de pruebas' }}
+          </span>
+        </div>
+
+        <div *ngIf="!view.server.configured" role="alert" class="mb-[0px] mt-[12px] rounded-xl bg-cafe-red-50 px-[12px] py-[10px] text-sm font-semibold text-cafe-red-700">{{ view.server.problem }}</div>
+
+        <ng-container *ngIf="view.server.configured">
+          <div class="mb-[8px] mt-[12px] text-sm text-sage-600">Antes de probar, en ARCA:</div>
+          <ol class="mb-[0px] mt-[0px] list-decimal space-y-[6px] gap-[6px] pl-[20px] text-sm text-sage-800">
+            <li *ngIf="view.server.env === 'produccion'">Autorizá al CUIT <strong class="tabular-nums">{{ view.server.representativeCuit }}</strong> para el servicio “Facturación electrónica”.</li>
+            <li *ngIf="view.server.env === 'produccion'">Creá un punto de venta para web services y cargalo arriba.</li>
+            <li *ngIf="view.server.env !== 'produccion'">En WSASS, autorizá el servicio <strong>wsfe</strong> del certificado <strong class="tabular-nums">{{ view.server.representativeCuit }}</strong> para tu CUIT.</li>
+            <li *ngIf="view.server.env !== 'produccion'">Los comprobantes de prueba no tienen validez fiscal.</li>
+          </ol>
+
+          <div class="mt-[16px] flex flex-wrap items-center gap-[12px]">
+            <button type="button" (click)="check()" [disabled]="checking || dirty || !view.cuit"
+              class="inline-flex min-h-[44px] items-center gap-[8px] rounded-xl border-[1px] border-solid border-sage-300 bg-white px-[16px] text-sm font-bold text-sage-800 transition-colors hover:bg-sage-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700 disabled:cursor-not-allowed disabled:opacity-50">
+              <mat-icon class="!h-5 !w-5 !text-xl" aria-hidden="true">{{ checking ? 'hourglass_top' : 'wifi_tethering' }}</mat-icon>
+              {{ checking ? 'Probando…' : 'Probar conexión' }}
+            </button>
+            <span *ngIf="dirty || !view.cuit" class="text-sm text-sage-500">Guardá tus datos para poder probar.</span>
+            <span *ngIf="!result && !checking && !dirty && view.lastCheckAt" class="text-sm" [ngClass]="view.lastCheckOk ? 'text-cafe-green-700' : 'text-cafe-red-700'">
+              Última prueba {{ view.lastCheckAt | date: 'dd/MM HH:mm' }}: {{ view.lastCheckOk ? 'todo bien' : 'con problemas' }}
+            </span>
+          </div>
+
+          <div *ngIf="result" role="status" class="mt-[16px]">
+            <ul class="mb-[0px] mt-[0px] flex list-none flex-col gap-[8px] p-[0px]">
+              <li *ngFor="let s of result.steps" class="flex items-start gap-[10px] rounded-xl bg-sage-50 px-[12px] py-[10px]">
+                <mat-icon class="!h-5 !w-5 flex-none !text-xl" aria-hidden="true"
+                  [ngClass]="s.status === 'ok' ? 'text-cafe-green-700' : s.status === 'error' ? 'text-cafe-red-700' : 'text-sage-500'">{{ s.status === 'ok' ? 'check_circle' : s.status === 'error' ? 'error' : 'info' }}</mat-icon>
+                <span class="min-w-0 text-sm">
+                  <strong class="block text-sage-900">{{ s.label }}<span class="sr-only">: {{ s.status === 'ok' ? 'correcto' : s.status === 'error' ? 'con problemas' : 'informativo' }}</span></strong>
+                  <span class="block break-words text-sage-600">{{ s.detail }}</span>
+                </span>
+              </li>
+            </ul>
+            <div class="mb-[0px] mt-[12px] text-sm font-bold" [ngClass]="result.ok ? 'text-cafe-green-700' : 'text-cafe-red-700'">
+              {{ result.ok ? 'Conexión correcta.' : 'Hay que corregir lo marcado y volver a probar.' }}
+            </div>
+          </div>
+        </ng-container>
+      </section>
+
+      <div class="mb-[0px] mt-[0px] text-sm text-sage-500">Todavía no se emiten facturas desde la app: llega en la próxima actualización.</div>
+    </ng-container>
+  </div>
+</ng-template>

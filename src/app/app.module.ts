@@ -52,6 +52,7 @@ import { InventoryProfitComponent } from './pages/inventory/inventory-profit.com
 import { UpgradeButtonComponent } from './components/upgrade-button/upgrade-button.component';
 import { SizeImportComponent } from './components/size-import/size-import.component';
 import { UpgradeWallComponent } from './components/upgrade-wall/upgrade-wall.component';
+import { FiscalSettingsComponent } from './components/fiscal-settings/fiscal-settings.component';
 import { PlanPageComponent } from './pages/plan/plan.component';
 import { DragScrollDirective } from './directives/drag-scroll.directive';
 import { PlanBadgeComponent } from './components/plan-badge/plan-badge.component';
@@ -120,6 +121,7 @@ import { ChangePasswordFormComponent } from './components/change-password-form/c
     UpgradeButtonComponent,
     SizeImportComponent,
     UpgradeWallComponent,
+    FiscalSettingsComponent,
     PlanPageComponent,
     ModifierPickerDialogComponent,
     MoneyPipe,

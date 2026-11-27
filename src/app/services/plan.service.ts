@@ -54,6 +54,7 @@ export const FEATURE_LABELS: Record<string, string> = {
   commission: 'Comisión de mozos',
   reservations: 'Reservas de mesa',
   logs: 'Historial de acciones (Logs)',
+  invoicing: 'Facturación electrónica (ARCA)',
   hotels: 'Hoteles aliados y vouchers',
 };
 
@@ -69,6 +70,7 @@ export const FEATURE_GAIN: Record<string, string> = {
   commission: 'Comisión de mozos',
   reservations: 'Reservas de mesa',
   logs: 'Historial de acciones (Logs)',
+  invoicing: 'Facturación electrónica (ARCA)',
   hotels: 'Hoteles aliados y vouchers',
 };
 

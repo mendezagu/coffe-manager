@@ -13,7 +13,7 @@
         [ngClass]="tab === t.key ? 'border-cafe-green-700 bg-cafe-green-700 text-white' : 'border-sage-200 bg-white text-sage-700 hover:border-sage-300'">{{ t.label }}</button>
     </div>
 
-    <form *ngIf="form" [class.hidden]="tab === 'cuenta' || tab === 'plan'" (ngSubmit)="save()" #f="ngForm" class="grid items-start gap-6 pb-24 sm:pb-0"
+    <form *ngIf="form" [class.hidden]="tab === 'cuenta' || tab === 'plan' || tab === 'facturacion'" (ngSubmit)="save()" #f="ngForm" class="grid items-start gap-6 pb-24 sm:pb-0"
       [ngClass]="tab === 'negocio' ? 'lg:grid-cols-[1fr_320px]' : 'lg:grid-cols-[minmax(0,720px)]'">
 
       <div class="space-y-6">
@@ -660,6 +660,9 @@
     <!-- Mi contraseña (fuera del formulario de arriba: no puede haber un formulario dentro de otro) -->
     <!-- Plan: lo mismo que la pantalla "Tu plan", dentro de Mi negocio -->
     <app-plan-page *ngIf="tab === 'plan'" [embedded]="true"></app-plan-page>
+
+    <!-- Facturación electrónica (guarda por su cuenta, fuera del formulario de arriba) -->
+    <app-fiscal-settings *ngIf="form && tab === 'facturacion'"></app-fiscal-settings>
 
     <section id="mi-contrasena" [class.hidden]="tab !== 'cuenta'" class="max-w-[460px] rounded-2xl bg-white p-[20px] shadow-soft">
       <div role="heading" aria-level="2" class="font-jakarta text-base font-bold text-sage-900 mb-1 flex items-center gap-2">
