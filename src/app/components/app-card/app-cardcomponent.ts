@@ -700,9 +700,10 @@ export class CardComponent implements OnInit, AfterViewInit, OnDestroy {
       const w = host.clientWidth;
       if (w > 0) this.planScale = Math.min(1.25, Math.max(0.6, w / this.planDesignW));
     });
+    // El observador avisa solo apenas empieza a mirar, ya terminado el dibujado: medir acá mismo cambiaba el ancho
+    // en medio de la revisión de Angular (error NG0100)
     this.planObserver = new ResizeObserver(update);
     this.planObserver.observe(host);
-    update();
   }
 
   // Las mesas se acomodan a una grilla fija de 8 px del plano de diseño: el espacio entre mesas se ajusta con la
