@@ -70,7 +70,9 @@ export class CounterComponent implements OnInit, OnDestroy {
   lastSale: any = null;
   // factura: lo elegido antes de cobrar y, ya cobrada la venta, la que hay que emitir
   invoiceChoice: InvoiceChoice | null = null;
-  invoiceRequest: { saleId: string; receiver: InvoiceReceiver; ticket: CuentaData } | null = null;
+  invoiceRequest: { saleId: string; receiver: InvoiceReceiver; ticket: CuentaData; ticketFirst: boolean } | null = null;
+  ticketPrinted = false; // el ticket de la última venta ya se mandó a imprimir
+  invoiceFailed = false; // la factura de la última venta no salió
   // identifica este cobro: si se reintenta (doble toque, corte de red) el servidor no lo duplica
   private checkoutId = this.newId();
   private subs = new Subscription();
@@ -377,8 +379,12 @@ export class CounterComponent implements OnInit, OnDestroy {
       .subscribe({
         next: (sale) => {
           this.lastSale = { ...sale, change: this.payment?.change ?? 0 };
+          this.ticketPrinted = false;
+          this.invoiceFailed = false;
           this.invoiceRequest =
-            invoice?.enabled && sale._id && sale.totalAmount > 0 ? { saleId: sale._id, receiver: invoice.receiver, ticket: this.saleTicket(this.lastSale) } : null;
+            invoice?.enabled && sale._id && sale.totalAmount > 0
+              ? { saleId: sale._id, receiver: invoice.receiver, ticket: this.saleTicket(this.lastSale), ticketFirst: invoice.ask }
+              : null;
           this.invoiceChoice = null;
           this.gestion.saveLog(
             `Venta por mostrador de <strong>${this.settings.format(sale.totalAmount)}</strong> (${this.takeaway ? 'para llevar' : 'en el local'}), cobrada por <strong>${sale.cashierName}</strong>`,
@@ -405,10 +411,17 @@ export class CounterComponent implements OnInit, OnDestroy {
     this.orderOpen = false;
   }
 
+  // Si el negocio factura todas las ventas, la factura es el único papel; el ticket queda por si la factura no salió
+  get showTicketButton(): boolean {
+    const invoice = this.invoiceRequest;
+    return !invoice || invoice.ticketFirst || this.invoiceFailed;
+  }
+
   printTicket() {
     if (!this.lastSale) return;
     const sold = this.tickets.printCuenta(this.saleTicket(this.lastSale), { windowSize: 'width=600,height=400' });
-    if (!sold) this.snack.open('El navegador bloqueó la impresión. Permití las ventanas emergentes.', 'Cerrar', { duration: 4000 });
+    if (sold) this.ticketPrinted = true;
+    else this.snack.open('El navegador bloqueó la impresión. Permití las ventanas emergentes.', 'Cerrar', { duration: 4000 });
   }
 
   // Detalle de la venta para el papel (ticket común o factura)

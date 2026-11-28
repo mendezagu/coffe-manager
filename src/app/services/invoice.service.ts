@@ -49,17 +49,27 @@ export interface Invoice {
 export interface InvoiceRecord extends Invoice {
   createdAt: string;
   saleId: string | null;
+  reissuable: boolean; // anulada: se puede emitir otra para la misma venta
   creditNote: { id: string; status: Invoice['status']; pointOfSale: number; number: number | null } | null;
-  sale: {
-    tableName: string;
-    waiterName: string;
-    cashierName: string;
-    source: string; // mesa | mostrador
-    takeaway: boolean;
-    totalAmount: number;
-    globalDiscountPct: number;
-    items: { name: string; quantity: number; lineTotal: number; isPromo: boolean }[];
-  } | null;
+  sale: SoldDetail | null;
+}
+
+export interface SoldDetail {
+  tableName: string;
+  waiterName: string;
+  cashierName: string;
+  source: string; // mesa | mostrador
+  takeaway: boolean;
+  totalAmount: number;
+  globalDiscountPct: number;
+  items: { name: string; quantity: number; lineTotal: number; isPromo: boolean }[];
+}
+
+// Venta cobrada sin factura
+export interface UnbilledSale {
+  saleId: string;
+  date: string;
+  sale: SoldDetail;
 }
 
 export interface InvoicePage {
@@ -82,9 +92,13 @@ export class InvoiceService {
     return this.http.get<InvoicingStatus>(`${this.base}/status`);
   }
 
-  // Emite o reintenta: pedirlo dos veces nunca genera dos facturas
-  emit(saleId: string, receiver?: InvoiceReceiver): Observable<Invoice> {
-    return this.http.post<Invoice>(`${this.base}/sale/${saleId}`, receiver ?? {});
+  // Emite o reintenta: pedirlo dos veces nunca genera dos facturas. "again": otra para una venta ya anulada
+  emit(saleId: string, receiver?: InvoiceReceiver, again = false): Observable<Invoice> {
+    return this.http.post<Invoice>(`${this.base}/sale/${saleId}`, { ...receiver, ...(again ? { again } : {}) });
+  }
+
+  unbilled(before: string | null): Observable<{ items: UnbilledSale[]; next: string | null; days: number }> {
+    return this.http.get<{ items: UnbilledSale[]; next: string | null; days: number }>(`${this.base}/unbilled`, { params: before ? { before } : {} });
   }
 
   list(filter: 'all' | 'unfinished', before: string | null): Observable<InvoicePage> {

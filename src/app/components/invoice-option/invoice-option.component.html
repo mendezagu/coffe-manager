@@ -1,12 +1,12 @@
 <!-- Factura de esta venta. Nota: Bootstrap define p-3, gap-3, mb-3, border, etc. con !important: se usan valores explícitos -->
 <div *ngIf="status?.active" class="rounded-2xl border-[1px] border-solid border-sage-200 px-[12px] py-[4px]">
-  <label class="mb-[0px] flex min-h-[36px] cursor-pointer select-none items-center justify-between gap-[10px] text-sm font-semibold text-sage-900" [class.cursor-default]="status?.mode === 'always'">
+  <label class="mb-[0px] flex min-h-[36px] cursor-pointer select-none items-center justify-between gap-[10px] text-sm font-semibold text-sage-900" [class.cursor-default]="locked">
     <span class="flex items-center gap-[8px]">
       <mat-icon class="!h-5 !w-5 !text-xl text-cafe-green-700" aria-hidden="true">receipt_long</mat-icon>
-      {{ status?.mode === 'always' ? 'Se emite factura' : 'Emitir factura' }}
+      {{ required ? 'Datos de la factura' : locked ? 'Se emite factura' : 'Emitir factura' }}
       <span *ngIf="status?.env !== 'produccion'" class="rounded-full bg-cafe-amber-50 px-[8px] py-[1px] text-[11px] font-bold text-cafe-amber-800">Prueba</span>
     </span>
-    <input *ngIf="status?.mode !== 'always'" type="checkbox" [(ngModel)]="enabled" (ngModelChange)="emit()" class="h-5 w-5 flex-none accent-cafe-green-700" />
+    <input *ngIf="!locked" type="checkbox" [(ngModel)]="enabled" (ngModelChange)="emit()" class="h-5 w-5 flex-none accent-cafe-green-700" />
   </label>
 
   <div *ngIf="enabled" class="flex flex-col gap-[8px] pb-[6px]">

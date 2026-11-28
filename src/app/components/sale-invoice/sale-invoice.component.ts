@@ -13,6 +13,8 @@ export class SaleInvoiceComponent implements OnInit {
   @Input() receiver?: InvoiceReceiver;
   // detalle de la venta, para imprimirlo junto con la factura
   @Input() ticket!: CuentaData;
+  // la factura se imprime recién después del ticket
+  @Input() waitTicket = false;
   @Output() settled = new EventEmitter<Invoice | null>();
 
   invoice: Invoice | null = null;
@@ -49,7 +51,7 @@ export class SaleInvoiceComponent implements OnInit {
   }
 
   async print(): Promise<void> {
-    if (!this.invoice) return;
+    if (!this.invoice || this.waitTicket) return;
     const ok = await this.invoices.print(this.invoice, this.ticket).catch(() => false);
     if (!ok) this.snack.open('El navegador bloqueó la impresión. Permití las ventanas emergentes.', 'Cerrar', { duration: 4000 });
   }

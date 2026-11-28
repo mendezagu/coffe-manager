@@ -2,7 +2,7 @@
 <section class="rounded-2xl bg-white p-[20px] shadow-soft">
   <div class="flex flex-wrap items-center justify-between gap-[10px]">
     <div role="heading" aria-level="2" class="font-jakarta text-base font-bold text-sage-900">Comprobantes</div>
-    <div class="flex gap-[4px] rounded-xl bg-sage-100 p-[3px]" role="group" aria-label="Qué comprobantes ver">
+    <div class="flex flex-wrap gap-[4px] rounded-xl bg-sage-100 p-[3px]" role="group" aria-label="Qué ver">
       <button type="button" (click)="show('all')" [attr.aria-pressed]="filter === 'all'"
         class="min-h-[36px] rounded-[10px] px-[14px] text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700"
         [ngClass]="filter === 'all' ? 'bg-white text-sage-900 shadow-soft' : 'text-sage-600 hover:text-sage-900'">Todos</button>
@@ -11,6 +11,9 @@
         [ngClass]="filter === 'unfinished' ? 'bg-white text-sage-900 shadow-soft' : 'text-sage-600 hover:text-sage-900'">
         Sin terminar<span *ngIf="unfinished" class="rounded-full bg-cafe-amber-50 px-[7px] text-[11px] font-bold tabular-nums text-cafe-amber-800">{{ unfinished }}</span>
       </button>
+      <button type="button" (click)="show('unbilled')" [attr.aria-pressed]="filter === 'unbilled'"
+        class="min-h-[36px] rounded-[10px] px-[14px] text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700"
+        [ngClass]="filter === 'unbilled' ? 'bg-white text-sage-900 shadow-soft' : 'text-sage-600 hover:text-sage-900'">Sin facturar</button>
     </div>
   </div>
 
@@ -18,10 +21,31 @@
     <span class="min-w-[180px] flex-1">{{ error }}</span>
     <button type="button" (click)="load()" class="min-h-[40px] rounded-xl border-[1px] border-solid border-cafe-red-200 bg-white px-[12px] text-sm font-bold text-cafe-red-700">Reintentar</button>
   </div>
-  <div *ngIf="loading && !items.length" role="status" class="mt-[14px] text-sm text-sage-600">Cargando…</div>
-  <div *ngIf="loaded && !loading && !items.length && !error" class="mt-[14px] text-sm text-sage-600">
-    {{ filter === 'unfinished' ? 'No hay comprobantes sin terminar.' : 'Todavía no emitiste comprobantes. Aparecen acá cuando facturás un cobro.' }}
+  <div *ngIf="filter === 'unbilled'" class="mt-[12px] text-xs text-sage-600">Ventas cobradas sin factura en los últimos {{ days }} días. La factura sale con la fecha de hoy.</div>
+  <div *ngIf="loading && !items.length && !sales.length" role="status" class="mt-[14px] text-sm text-sage-600">Cargando…</div>
+  <div *ngIf="loaded && !loading && !items.length && !sales.length && !error" class="mt-[14px] text-sm text-sage-600">
+    {{ filter === 'unbilled' ? 'No hay ventas sin facturar.' : filter === 'unfinished' ? 'No hay comprobantes sin terminar.' : 'Todavía no emitiste comprobantes. Aparecen acá cuando facturás un cobro.' }}
   </div>
+
+  <!-- Ventas sin factura -->
+  <ul *ngIf="sales.length" class="mb-[0px] mt-[6px] list-none divide-y divide-sage-100 p-[0px]">
+    <li *ngFor="let s of sales; trackBy: trackSale" class="py-[12px]">
+      <div class="flex flex-wrap items-center justify-between gap-[10px]">
+        <div class="min-w-0">
+          <strong class="block text-sm text-sage-900">{{ s.sale.tableName }}</strong>
+          <span class="block text-xs tabular-nums text-sage-600">{{ s.date | date: 'dd/MM/yyyy HH:mm' }}<ng-container *ngIf="s.sale.cashierName"> · {{ s.sale.cashierName }}</ng-container></span>
+        </div>
+        <div class="ml-[auto] flex items-center gap-[12px]">
+          <span class="text-sm font-bold tabular-nums text-sage-900">{{ s.sale.totalAmount | money }}</span>
+          <button type="button" (click)="open(s.saleId, s.saleId, false)" [attr.aria-expanded]="form?.key === s.saleId"
+            class="inline-flex min-h-[40px] items-center gap-[6px] rounded-xl border-[1px] border-solid border-sage-300 bg-white px-[12px] text-xs font-bold text-sage-800 hover:bg-sage-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700">
+            <mat-icon class="!h-[18px] !w-[18px] !text-[18px]" aria-hidden="true">receipt_long</mat-icon>Facturar
+          </button>
+        </div>
+      </div>
+      <ng-container *ngIf="form?.key === s.saleId"><ng-container *ngTemplateOutlet="issuePanel"></ng-container></ng-container>
+    </li>
+  </ul>
 
   <ul *ngIf="items.length" class="mb-[0px] mt-[6px] list-none divide-y divide-sage-100 p-[0px]">
     <li *ngFor="let i of items; trackBy: track" class="py-[12px]">
@@ -42,6 +66,7 @@
 
       <ng-container *ngIf="i.status !== 'authorized'">
         <div *ngFor="let m of i.messages" class="mt-[4px] break-words text-xs text-sage-700">{{ m }}</div>
+        <div *ngIf="willRetry(i)" class="mt-[4px] text-xs font-semibold text-cafe-amber-800">Se vuelve a intentar sola cada pocos minutos.</div>
       </ng-container>
 
       <div class="mt-[8px] flex flex-wrap gap-[8px]">
@@ -60,7 +85,12 @@
           class="inline-flex min-h-[40px] items-center gap-[6px] rounded-xl border-[1px] border-solid border-cafe-red-200 bg-white px-[12px] text-xs font-bold text-cafe-red-700 hover:bg-cafe-red-50 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700">
           <mat-icon class="!h-[18px] !w-[18px] !text-[18px]" aria-hidden="true">{{ busyId === i.id ? 'hourglass_top' : 'undo' }}</mat-icon>{{ busyId === i.id ? 'Anulando…' : 'Anular' }}
         </button>
+        <button *ngIf="i.reissuable" type="button" (click)="open(i.id, i.saleId!, true)" [attr.aria-expanded]="form?.key === i.id"
+          class="inline-flex min-h-[40px] items-center gap-[6px] rounded-xl border-[1px] border-solid border-sage-300 bg-white px-[12px] text-xs font-bold text-sage-800 hover:bg-sage-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700">
+          <mat-icon class="!h-[18px] !w-[18px] !text-[18px]" aria-hidden="true">receipt_long</mat-icon>Volver a facturar
+        </button>
       </div>
+      <ng-container *ngIf="form?.key === i.id"><ng-container *ngTemplateOutlet="issuePanel"></ng-container></ng-container>
     </li>
   </ul>
 
@@ -69,3 +99,16 @@
     {{ loading ? 'Cargando…' : 'Ver más' }}
   </button>
 </section>
+
+<!-- A nombre de quién va la factura que se emite desde acá -->
+<ng-template #issuePanel>
+  <div class="mt-[10px] rounded-2xl bg-sage-50 p-[10px]">
+    <app-invoice-option class="block rounded-2xl bg-white empty:hidden" [required]="true" (choiceChange)="choose($event)"></app-invoice-option>
+    <div class="mt-[8px] flex flex-wrap justify-end gap-[8px]">
+      <button type="button" (click)="form = null"
+        class="min-h-[40px] rounded-xl border-[1px] border-solid border-sage-300 bg-white px-[14px] text-xs font-bold text-sage-800 hover:bg-sage-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700">Cancelar</button>
+      <button type="button" (click)="issue()" [disabled]="!canIssue"
+        class="min-h-[40px] rounded-xl bg-cafe-green-700 px-[16px] text-xs font-bold text-white hover:bg-cafe-green-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700 focus-visible:ring-offset-2">{{ busyId ? 'Emitiendo…' : 'Emitir factura' }}</button>
+    </div>
+  </div>
+</ng-template>

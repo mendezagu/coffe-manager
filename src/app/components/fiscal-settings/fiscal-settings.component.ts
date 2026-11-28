@@ -19,7 +19,7 @@ export class FiscalSettingsComponent implements OnInit {
 
   readonly invoiceModes: { value: FiscalData['invoiceMode']; label: string; hint: string }[] = [
     { value: 'ask', label: 'Elegir en cada venta', hint: 'Quien cobra marca “Emitir factura” cuando corresponde.' },
-    { value: 'always', label: 'Facturar todas las ventas', hint: 'Cada cobro emite su factura, sin tener que marcarlo.' },
+    { value: 'always', label: 'Facturar todas las ventas', hint: 'Cada cobro emite su factura sin marcarlo, también los pedidos de la tienda online.' },
   ];
 
   constructor(private fiscal: FiscalService, public plans: PlanService, private snack: MatSnackBar) {}
