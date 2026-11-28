@@ -27,6 +27,8 @@ export interface Invoice {
   status: 'pending' | 'authorized' | 'rejected';
   env: 'homologacion' | 'produccion';
   letter: string;
+  credit: boolean; // nota de crédito
+  creditOf?: { id: string; letter: string; pointOfSale: number; number: number | null } | null;
   pointOfSale: number;
   number: number | null;
   cae: string | null;
@@ -41,6 +43,29 @@ export interface Invoice {
   messages: string[];
   qrUrl: string | null;
   issuer: { cuit: string; legalName: string; address: string; grossIncome: string; activityStart: string; condition: InvoicingStatus['condition'] };
+}
+
+// Un renglón del historial
+export interface InvoiceRecord extends Invoice {
+  createdAt: string;
+  saleId: string | null;
+  creditNote: { id: string; status: Invoice['status']; pointOfSale: number; number: number | null } | null;
+  sale: {
+    tableName: string;
+    waiterName: string;
+    cashierName: string;
+    source: string; // mesa | mostrador
+    takeaway: boolean;
+    totalAmount: number;
+    globalDiscountPct: number;
+    items: { name: string; quantity: number; lineTotal: number; isPromo: boolean }[];
+  } | null;
+}
+
+export interface InvoicePage {
+  items: InvoiceRecord[];
+  next: string | null;
+  unfinished: number;
 }
 
 export const invoiceNumber = (i: { pointOfSale: number; number: number | null }) =>
@@ -62,6 +87,15 @@ export class InvoiceService {
     return this.http.post<Invoice>(`${this.base}/sale/${saleId}`, receiver ?? {});
   }
 
+  list(filter: 'all' | 'unfinished', before: string | null): Observable<InvoicePage> {
+    return this.http.get<InvoicePage>(this.base, { params: { filter, ...(before ? { before } : {}) } });
+  }
+
+  // Anula una factura (o reintenta la anulación que quedó sin terminar)
+  creditNote(invoiceId: string): Observable<Invoice> {
+    return this.http.post<Invoice>(`${this.base}/${invoiceId}/credit-note`, {});
+  }
+
   /** Imprime el ticket de la venta con los datos de la factura y su QR. false si el navegador bloqueó la ventana. */
   async print(invoice: Invoice, ticket: CuentaData): Promise<boolean> {
     // La ventana se abre en el momento del clic: armar el QR lleva un instante
@@ -77,7 +111,9 @@ export class InvoiceService {
         : invoice.letter === 'B'
           ? ['Régimen de Transparencia Fiscal al Consumidor (Ley 27.743)', `IVA contenido: ${fmt(invoice.iva)}`]
           : [];
-    this.tickets.printCuenta({ ...ticket, invoice: { ...invoice, number: invoiceNumber(invoice), qrImage, ivaLines, test: invoice.env !== 'produccion' } }, { win });
+    const of = invoice.creditOf;
+    const associated = of?.number ? `Factura ${of.letter} ${invoiceNumber(of)}` : '';
+    this.tickets.printCuenta({ ...ticket, invoice: { ...invoice, number: invoiceNumber(invoice), qrImage, ivaLines, associated, test: invoice.env !== 'produccion' } }, { win });
     return true;
   }
 }

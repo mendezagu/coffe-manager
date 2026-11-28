@@ -1,0 +1,71 @@
+<!-- Comprobantes. Nota: Bootstrap define p-3, gap-3, mb-3, border, etc. con !important: se usan valores explícitos -->
+<section class="rounded-2xl bg-white p-[20px] shadow-soft">
+  <div class="flex flex-wrap items-center justify-between gap-[10px]">
+    <div role="heading" aria-level="2" class="font-jakarta text-base font-bold text-sage-900">Comprobantes</div>
+    <div class="flex gap-[4px] rounded-xl bg-sage-100 p-[3px]" role="group" aria-label="Qué comprobantes ver">
+      <button type="button" (click)="show('all')" [attr.aria-pressed]="filter === 'all'"
+        class="min-h-[36px] rounded-[10px] px-[14px] text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700"
+        [ngClass]="filter === 'all' ? 'bg-white text-sage-900 shadow-soft' : 'text-sage-600 hover:text-sage-900'">Todos</button>
+      <button type="button" (click)="show('unfinished')" [attr.aria-pressed]="filter === 'unfinished'"
+        class="inline-flex min-h-[36px] items-center gap-[6px] rounded-[10px] px-[14px] text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700"
+        [ngClass]="filter === 'unfinished' ? 'bg-white text-sage-900 shadow-soft' : 'text-sage-600 hover:text-sage-900'">
+        Sin terminar<span *ngIf="unfinished" class="rounded-full bg-cafe-amber-50 px-[7px] text-[11px] font-bold tabular-nums text-cafe-amber-800">{{ unfinished }}</span>
+      </button>
+    </div>
+  </div>
+
+  <div *ngIf="error" role="alert" class="mt-[12px] flex flex-wrap items-center gap-[10px] rounded-xl bg-cafe-red-50 px-[12px] py-[10px] text-sm font-semibold text-cafe-red-700">
+    <span class="min-w-[180px] flex-1">{{ error }}</span>
+    <button type="button" (click)="load()" class="min-h-[40px] rounded-xl border-[1px] border-solid border-cafe-red-200 bg-white px-[12px] text-sm font-bold text-cafe-red-700">Reintentar</button>
+  </div>
+  <div *ngIf="loading && !items.length" role="status" class="mt-[14px] text-sm text-sage-600">Cargando…</div>
+  <div *ngIf="loaded && !loading && !items.length && !error" class="mt-[14px] text-sm text-sage-600">
+    {{ filter === 'unfinished' ? 'No hay comprobantes sin terminar.' : 'Todavía no emitiste comprobantes. Aparecen acá cuando facturás un cobro.' }}
+  </div>
+
+  <ul *ngIf="items.length" class="mb-[0px] mt-[6px] list-none divide-y divide-sage-100 p-[0px]">
+    <li *ngFor="let i of items; trackBy: track" class="py-[12px]">
+      <div class="flex items-start justify-between gap-[12px]">
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-[8px]">
+            <strong class="text-sm tabular-nums text-sage-900">{{ title(i) }}</strong>
+            <span class="rounded-full px-[9px] py-[2px] text-[11px] font-bold"
+              [ngClass]="badge(i).tone === 'ok' ? 'bg-cafe-green-50 text-cafe-green-700' : badge(i).tone === 'bad' ? 'bg-cafe-red-50 text-cafe-red-700' : badge(i).tone === 'warn' ? 'bg-cafe-amber-50 text-cafe-amber-800' : 'bg-sage-100 text-sage-600'">{{ badge(i).text }}</span>
+            <span *ngIf="i.env !== 'produccion'" class="rounded-full bg-cafe-amber-50 px-[9px] py-[2px] text-[11px] font-bold text-cafe-amber-800">Prueba</span>
+          </div>
+          <div class="mt-[3px] break-words text-xs text-sage-600">
+            {{ day(i) }}<ng-container *ngIf="origin(i)"> · {{ origin(i) }}</ng-container> · {{ client(i) }}
+          </div>
+        </div>
+        <span class="flex-none text-sm font-bold tabular-nums text-sage-900">{{ i.total | money }}</span>
+      </div>
+
+      <ng-container *ngIf="i.status !== 'authorized'">
+        <div *ngFor="let m of i.messages" class="mt-[4px] break-words text-xs text-sage-700">{{ m }}</div>
+      </ng-container>
+
+      <div class="mt-[8px] flex flex-wrap gap-[8px]">
+        <button *ngIf="i.status === 'authorized'" type="button" (click)="print(i)"
+          class="inline-flex min-h-[40px] items-center gap-[6px] rounded-xl border-[1px] border-solid border-sage-300 bg-white px-[12px] text-xs font-bold text-sage-800 hover:bg-sage-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700">
+          <mat-icon class="!h-[18px] !w-[18px] !text-[18px]" aria-hidden="true">print</mat-icon>Imprimir
+        </button>
+        <button *ngIf="canRetry(i)" type="button" (click)="retry(i)" [disabled]="!!busyId"
+          class="inline-flex min-h-[40px] items-center gap-[6px] rounded-xl bg-cafe-green-700 px-[12px] text-xs font-bold text-white hover:bg-cafe-green-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700 focus-visible:ring-offset-2">
+          <mat-icon class="!h-[18px] !w-[18px] !text-[18px]" aria-hidden="true">{{ busyId === i.id ? 'hourglass_top' : 'refresh' }}</mat-icon>{{ busyId === i.id ? 'Probando…' : 'Reintentar' }}
+        </button>
+        <!-- Rechazada por los datos del cliente: se puede emitir sin identificarlo -->
+        <button *ngIf="canRetry(i) && !i.credit && i.status === 'rejected' && i.docType !== 99" type="button" (click)="retry(i, { docType: 99 })" [disabled]="!!busyId"
+          class="inline-flex min-h-[40px] items-center rounded-xl border-[1px] border-solid border-sage-300 bg-white px-[12px] text-xs font-bold text-sage-800 hover:bg-sage-50 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700">Emitir a consumidor final</button>
+        <button *ngIf="canCancel(i)" type="button" (click)="cancel(i)" [disabled]="!!busyId"
+          class="inline-flex min-h-[40px] items-center gap-[6px] rounded-xl border-[1px] border-solid border-cafe-red-200 bg-white px-[12px] text-xs font-bold text-cafe-red-700 hover:bg-cafe-red-50 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700">
+          <mat-icon class="!h-[18px] !w-[18px] !text-[18px]" aria-hidden="true">{{ busyId === i.id ? 'hourglass_top' : 'undo' }}</mat-icon>{{ busyId === i.id ? 'Anulando…' : 'Anular' }}
+        </button>
+      </div>
+    </li>
+  </ul>
+
+  <button *ngIf="next" type="button" (click)="load(true)" [disabled]="loading"
+    class="mt-[8px] min-h-[44px] w-full rounded-xl border-[1px] border-solid border-sage-300 bg-white text-sm font-bold text-sage-800 hover:bg-sage-50 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700">
+    {{ loading ? 'Cargando…' : 'Ver más' }}
+  </button>
+</section>

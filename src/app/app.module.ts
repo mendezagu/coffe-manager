@@ -54,6 +54,7 @@ import { SizeImportComponent } from './components/size-import/size-import.compon
 import { UpgradeWallComponent } from './components/upgrade-wall/upgrade-wall.component';
 import { FiscalSettingsComponent } from './components/fiscal-settings/fiscal-settings.component';
 import { InvoiceOptionComponent } from './components/invoice-option/invoice-option.component';
+import { InvoiceHistoryComponent } from './components/invoice-history/invoice-history.component';
 import { SaleInvoiceComponent } from './components/sale-invoice/sale-invoice.component';
 import { PlanPageComponent } from './pages/plan/plan.component';
 import { DragScrollDirective } from './directives/drag-scroll.directive';
@@ -125,6 +126,7 @@ import { ChangePasswordFormComponent } from './components/change-password-form/c
     UpgradeWallComponent,
     FiscalSettingsComponent,
     InvoiceOptionComponent,
+    InvoiceHistoryComponent,
     SaleInvoiceComponent,
     PlanPageComponent,
     ModifierPickerDialogComponent,

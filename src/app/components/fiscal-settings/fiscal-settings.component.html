@@ -147,6 +147,8 @@
       </section>
 
       <div class="mb-[0px] mt-[0px] text-sm text-sage-500">Con la conexión probada, vas a poder emitir la factura al cobrar una mesa o una venta de mostrador.</div>
+
+      <app-invoice-history *ngIf="view.cuit" class="block"></app-invoice-history>
     </ng-container>
   </div>
 </ng-template>

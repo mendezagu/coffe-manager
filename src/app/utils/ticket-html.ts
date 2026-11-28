@@ -60,6 +60,8 @@ export interface CuentaData {
 
 export interface TicketInvoice {
   letter: string;
+  credit?: boolean; // nota de crédito
+  associated?: string; // en una nota de crédito, la factura que anula
   number: string; // 00001-00000002
   date: string; // aaaammdd
   cae: string | null;
@@ -209,6 +211,8 @@ ${items}
 
 // Pie del ticket: mesa y mozo, o los datos de una venta por mostrador (sin mesa ni mozo)
 function footer(data: CuentaData): string {
+  // reimpresión de un comprobante cuya venta ya no está: no hay datos de mesa
+  if (!data.counter && !data.tableName && !data.waiterName) return '';
   if (data.counter) {
     const cashier = data.counter.cashierName?.trim();
     return [
@@ -277,9 +281,9 @@ function invoiceHeader(i: TicketInvoice): string {
   const doc = i.docType === 80 ? `CUIT ${e(i.docNumber)}` : i.docType === 96 ? `DNI ${e(i.docNumber)}` : '';
   const to = doc ? `Cliente: ${doc} · ${e(RECEIVER_CONDITION[i.ivaCondition] ?? '')}` : 'A CONSUMIDOR FINAL';
   return `<div class="inv">
-          <p class="kind"><strong>FACTURA ${e(i.letter)}</strong></p>
+          <p class="kind"><strong>${i.credit ? 'NOTA DE CRÉDITO' : 'FACTURA'} ${e(i.letter)}</strong></p>
           <p>Nº ${e(i.number)}</p>
-          <p>Fecha: ${e(arcaDay(i.date))}</p>
+          <p>Fecha: ${e(arcaDay(i.date))}</p>${i.associated ? `<p>Comprobante asociado: ${e(i.associated)}</p>` : ''}
           <p><strong>${e(i.issuer.legalName)}</strong></p>
           <p>CUIT: ${e(i.issuer.cuit)}</p>
           <p>${e(i.issuer.address)}</p>
