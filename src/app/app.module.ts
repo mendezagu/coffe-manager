@@ -53,6 +53,8 @@ import { UpgradeButtonComponent } from './components/upgrade-button/upgrade-butt
 import { SizeImportComponent } from './components/size-import/size-import.component';
 import { UpgradeWallComponent } from './components/upgrade-wall/upgrade-wall.component';
 import { FiscalSettingsComponent } from './components/fiscal-settings/fiscal-settings.component';
+import { InvoiceOptionComponent } from './components/invoice-option/invoice-option.component';
+import { SaleInvoiceComponent } from './components/sale-invoice/sale-invoice.component';
 import { PlanPageComponent } from './pages/plan/plan.component';
 import { DragScrollDirective } from './directives/drag-scroll.directive';
 import { PlanBadgeComponent } from './components/plan-badge/plan-badge.component';
@@ -122,6 +124,8 @@ import { ChangePasswordFormComponent } from './components/change-password-form/c
     SizeImportComponent,
     UpgradeWallComponent,
     FiscalSettingsComponent,
+    InvoiceOptionComponent,
+    SaleInvoiceComponent,
     PlanPageComponent,
     ModifierPickerDialogComponent,
     MoneyPipe,

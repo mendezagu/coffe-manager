@@ -13,6 +13,7 @@ export interface FiscalData {
   address: string;
   grossIncome: string;
   activityStart: string; // aaaa-mm-dd
+  invoiceMode: 'ask' | 'always';
 }
 
 export interface FiscalView extends FiscalData {

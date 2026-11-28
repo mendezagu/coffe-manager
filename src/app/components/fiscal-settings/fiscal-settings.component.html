@@ -74,6 +74,20 @@
           </label>
         </div>
 
+        <fieldset class="mb-[0px] mt-[18px] border-0 p-[0px]">
+          <legend class="mb-[8px] text-sm font-semibold text-sage-700">Cuándo facturar</legend>
+          <div class="grid gap-[8px] sm:grid-cols-2" style="clear: both">
+            <label *ngFor="let m of invoiceModes" class="mb-[0px] flex min-h-[44px] cursor-pointer items-start gap-[10px] rounded-xl border-[1px] border-solid px-[12px] py-[10px]"
+              [ngClass]="form.invoiceMode === m.value ? 'border-[#2ed0ab] bg-cafe-green-50' : 'border-sage-300 bg-white'">
+              <input type="radio" name="invoiceMode" [value]="m.value" [(ngModel)]="form.invoiceMode" class="mt-[3px] h-4 w-4 flex-none accent-cafe-green-700" />
+              <span class="text-sm">
+                <strong class="block text-sage-900">{{ m.label }}</strong>
+                <span class="block text-xs text-sage-600">{{ m.hint }}</span>
+              </span>
+            </label>
+          </div>
+        </fieldset>
+
         <div *ngIf="saveError" role="alert" class="mb-[0px] mt-[12px] text-sm font-semibold text-cafe-red-700">{{ saveError }}</div>
         <div *ngIf="f.invalid" role="status" class="mb-[0px] mt-[12px] text-sm font-semibold text-cafe-amber-800">Completá los campos obligatorios para poder guardar.</div>
         <button type="submit" [disabled]="saving || f.invalid || !dirty"
@@ -132,7 +146,7 @@
         </ng-container>
       </section>
 
-      <div class="mb-[0px] mt-[0px] text-sm text-sage-500">Todavía no se emiten facturas desde la app: llega en la próxima actualización.</div>
+      <div class="mb-[0px] mt-[0px] text-sm text-sage-500">Con la conexión probada, vas a poder emitir la factura al cobrar una mesa o una venta de mostrador.</div>
     </ng-container>
   </div>
 </ng-template>

@@ -1,0 +1,33 @@
+<div class="w-full rounded-2xl border-[1px] border-solid border-sage-200 bg-white px-[14px] py-[12px] text-left" aria-live="polite">
+  <div *ngIf="loading" role="status" class="flex items-center gap-[10px] text-sm font-semibold text-sage-700">
+    <span class="h-5 w-5 flex-none animate-spin rounded-full border-[3px] border-solid border-sage-200 border-t-cafe-green-700"></span>
+    Emitiendo la factura en ARCA…
+  </div>
+
+  <!-- Emitida -->
+  <ng-container *ngIf="!loading && invoice?.status === 'authorized'">
+    <div class="flex items-center gap-[8px] text-sm font-bold text-cafe-green-700">
+      <mat-icon class="!h-5 !w-5 !text-xl" aria-hidden="true">check_circle</mat-icon>
+      Factura {{ invoice!.letter }} {{ number }}
+      <span *ngIf="invoice!.env !== 'produccion'" class="rounded-full bg-cafe-amber-50 px-[8px] py-[1px] text-[11px] font-bold text-cafe-amber-800">Prueba</span>
+    </div>
+    <div class="mt-[2px] text-xs tabular-nums text-sage-600">CAE {{ invoice!.cae }}</div>
+    <button type="button" (click)="print()" class="mt-[10px] flex min-h-[44px] w-full items-center justify-center gap-[8px] rounded-xl bg-cafe-green-700 px-[12px] text-sm font-bold text-white hover:bg-cafe-green-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700 focus-visible:ring-offset-2">
+      <mat-icon class="!h-5 !w-5 !text-xl" aria-hidden="true">print</mat-icon>Imprimir factura
+    </button>
+  </ng-container>
+
+  <!-- Pendiente, rechazada o sin respuesta: la venta ya está cobrada -->
+  <ng-container *ngIf="!loading && invoice?.status !== 'authorized'">
+    <div class="flex items-center gap-[8px] text-sm font-bold" [ngClass]="invoice?.status === 'rejected' ? 'text-cafe-red-700' : 'text-cafe-amber-800'">
+      <mat-icon class="!h-5 !w-5 !text-xl" aria-hidden="true">{{ invoice?.status === 'rejected' ? 'error' : 'schedule' }}</mat-icon>
+      {{ invoice?.status === 'rejected' ? 'ARCA rechazó la factura' : 'La factura quedó pendiente' }}
+    </div>
+    <div class="mt-[4px] text-xs text-sage-600">La venta quedó cobrada igual.</div>
+    <div *ngFor="let m of invoice?.messages" class="mt-[4px] break-words text-xs text-sage-700">{{ m }}</div>
+    <div *ngIf="error" role="alert" class="mt-[4px] text-xs font-semibold text-cafe-red-700">{{ error }}</div>
+    <button type="button" (click)="emit()" class="mt-[10px] flex min-h-[44px] w-full items-center justify-center gap-[8px] rounded-xl border-[1px] border-solid border-sage-300 bg-white px-[12px] text-sm font-bold text-sage-800 hover:bg-sage-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700">
+      <mat-icon class="!h-5 !w-5 !text-xl" aria-hidden="true">refresh</mat-icon>Reintentar
+    </button>
+  </ng-container>
+</div>

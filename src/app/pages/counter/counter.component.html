@@ -220,6 +220,8 @@
                   <p class="m-0 text-sm font-medium text-sage-600">Vuelto a entregar</p>
                   <p class="m-0 font-jakarta text-4xl font-extrabold tabular-nums text-cafe-green-700">{{ shortPrice(s.change) }}</p>
                 </div>
+                <app-sale-invoice *ngIf="invoiceRequest" class="mt-[18px] block" [saleId]="invoiceRequest.saleId" [receiver]="invoiceRequest.receiver" [ticket]="invoiceRequest.ticket"></app-sale-invoice>
+
                 <div class="mt-[24px] flex flex-col gap-[8px]">
                   <button #newSaleBtn type="button" (click)="newSale()" class="flex min-h-[56px] w-full items-center justify-center gap-[8px] rounded-xl bg-cafe-green-700 px-[12px] text-[17px] font-bold text-white transition-colors hover:bg-cafe-green-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700 focus-visible:ring-offset-2">
                     Nueva venta<span class="hidden text-sm font-medium text-white/70 sm:inline">· Enter</span>
@@ -293,6 +295,8 @@
                     <span class="text-sm font-bold text-sage-800">Total</span>
                     <strong class="font-jakarta text-[26px] font-extrabold leading-none tabular-nums text-cafe-green-700">{{ shortPrice(total) }}</strong>
                   </div>
+
+                  <app-invoice-option class="mt-[8px] block empty:hidden" (choiceChange)="invoiceChoice = $event"></app-invoice-option>
 
                   <div class="mt-[12px]">
                     <!-- Propina, método de pago (efectivo ya elegido), vuelto y, en "más opciones", varios métodos y división -->

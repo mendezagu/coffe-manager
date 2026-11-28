@@ -10,7 +10,9 @@ import { UserService } from 'src/app/services/user.service';
 import { MenuItem } from 'src/app/models/coffe.models';
 import { ConfirmService } from 'src/app/components/confirm-dialog/confirm-dialog.component';
 import { PaymentValue } from 'src/app/components/payment-panel/payment-panel.component';
-import { CuentaLine, CuentaRow } from 'src/app/utils/ticket-html';
+import { CuentaData, CuentaLine, CuentaRow } from 'src/app/utils/ticket-html';
+import { InvoiceChoice } from 'src/app/components/invoice-option/invoice-option.component';
+import { InvoiceReceiver } from 'src/app/services/invoice.service';
 
 const ALL = 'all';
 const NONE = 'none'; // productos sin categoría
@@ -66,6 +68,9 @@ export class CounterComponent implements OnInit, OnDestroy {
   error = '';
   // la venta recién cobrada (para mostrar el resultado e imprimir el ticket)
   lastSale: any = null;
+  // factura: lo elegido antes de cobrar y, ya cobrada la venta, la que hay que emitir
+  invoiceChoice: InvoiceChoice | null = null;
+  invoiceRequest: { saleId: string; receiver: InvoiceReceiver; ticket: CuentaData } | null = null;
   // identifica este cobro: si se reintenta (doble toque, corte de red) el servidor no lo duplica
   private checkoutId = this.newId();
   private subs = new Subscription();
@@ -279,7 +284,10 @@ export class CounterComponent implements OnInit, OnDestroy {
     const q = (this.cart.get(id) ?? 0) + delta;
     if (q <= 0) this.cart.delete(id);
     else this.cart.set(id, Math.min(99, q));
-    if (this.cart.size === 0) this.orderOpen = false;
+    if (this.cart.size === 0) {
+      this.orderOpen = false;
+      this.invoiceChoice = null;
+    }
   }
 
   // "Vaciar" borra todo el pedido: se pide confirmar para que un toque de más no lo pierda
@@ -300,6 +308,7 @@ export class CounterComponent implements OnInit, OnDestroy {
   clear() {
     this.touchOrder();
     this.cart.clear();
+    this.invoiceChoice = null;
     this.orderOpen = false;
   }
 
@@ -307,6 +316,7 @@ export class CounterComponent implements OnInit, OnDestroy {
   private touchOrder() {
     this.checkoutId = this.newId();
     this.lastSale = null;
+    this.invoiceRequest = null;
     this.error = '';
   }
 
@@ -348,13 +358,14 @@ export class CounterComponent implements OnInit, OnDestroy {
   }
 
   get canCharge(): boolean {
-    return !this.busy && !this.cashBlocked && this.lines.length > 0 && !!this.payment?.valid;
+    return !this.busy && !this.cashBlocked && this.lines.length > 0 && !!this.payment?.valid && this.invoiceChoice?.valid !== false;
   }
 
   charge() {
     if (!this.canCharge || !this.payment) return;
     this.busy = true;
     this.error = '';
+    const invoice = this.invoiceChoice; // lo elegido al tocar "Cobrar"
     this.gestion
       .counterCheckout({
         checkoutId: this.checkoutId,
@@ -366,6 +377,9 @@ export class CounterComponent implements OnInit, OnDestroy {
       .subscribe({
         next: (sale) => {
           this.lastSale = { ...sale, change: this.payment?.change ?? 0 };
+          this.invoiceRequest =
+            invoice?.enabled && sale._id && sale.totalAmount > 0 ? { saleId: sale._id, receiver: invoice.receiver, ticket: this.saleTicket(this.lastSale) } : null;
+          this.invoiceChoice = null;
           this.gestion.saveLog(
             `Venta por mostrador de <strong>${this.settings.format(sale.totalAmount)}</strong> (${this.takeaway ? 'para llevar' : 'en el local'}), cobrada por <strong>${sale.cashierName}</strong>`,
           );
@@ -386,13 +400,19 @@ export class CounterComponent implements OnInit, OnDestroy {
 
   newSale() {
     this.lastSale = null;
+    this.invoiceRequest = null;
     this.error = '';
     this.orderOpen = false;
   }
 
   printTicket() {
-    const sale = this.lastSale;
-    if (!sale) return;
+    if (!this.lastSale) return;
+    const sold = this.tickets.printCuenta(this.saleTicket(this.lastSale), { windowSize: 'width=600,height=400' });
+    if (!sold) this.snack.open('El navegador bloqueó la impresión. Permití las ventanas emergentes.', 'Cerrar', { duration: 4000 });
+  }
+
+  // Detalle de la venta para el papel (ticket común o factura)
+  private saleTicket(sale: any): CuentaData {
     const fmt = (n: number) => this.settings.format(n);
     const labels: Record<string, string> = { efectivo: 'Efectivo', transferencia: 'Transferencia', qr: 'QR', tarjeta: 'Tarjeta' };
     const lines: CuentaLine[] = (sale.items ?? []).map((i: any) => ({
@@ -405,10 +425,6 @@ export class CounterComponent implements OnInit, OnDestroy {
     if (sale.tipAmount > 0) summary.push({ label: 'Propina:', value: fmt(sale.tipAmount) });
     for (const p of sale.payments ?? []) summary.push({ text: `${labels[p.method] ?? p.method}: ${fmt(p.amount)}` });
     if (sale.change > 0) summary.push({ label: 'Vuelto:', value: fmt(sale.change) });
-    const sold = this.tickets.printCuenta(
-      { tableName: 'Mostrador', waiterName: '', counter: { takeaway: !!sale.takeaway, cashierName: sale.cashierName }, lines, summary },
-      { windowSize: 'width=600,height=400' },
-    );
-    if (!sold) this.snack.open('El navegador bloqueó la impresión. Permití las ventanas emergentes.', 'Cerrar', { duration: 4000 });
+    return { tableName: 'Mostrador', waiterName: '', counter: { takeaway: !!sale.takeaway, cashierName: sale.cashierName }, lines, summary };
   }
 }

@@ -1,4 +1,4 @@
-<div class="relative flex h-full w-full flex-col overflow-hidden bg-white sm:h-auto sm:rounded-dialog sm:shadow-dialog" [style.min-height.px]="done ? 360 : null">
+<div class="relative flex h-full w-full flex-col overflow-hidden bg-white sm:h-auto sm:rounded-dialog sm:shadow-dialog" [style.min-height.px]="done ? (invoiceRequest ? 560 : 360) : null">
 
   <!-- Confirmación: check animado que cubre el diálogo -->
   <div *ngIf="done" role="status" aria-live="polite" class="done-overlay absolute inset-0 z-30 flex flex-col items-center justify-center gap-[6px] bg-white px-6 text-center">
@@ -10,10 +10,15 @@
     </div>
     <div class="done-text mt-[18px] font-jakarta text-[26px] font-extrabold leading-tight tracking-tight text-sage-900">{{ done.title }}</div>
     <p class="done-text m-0 max-w-[280px] text-[15px] text-sage-600">{{ done.sub }}</p>
+    <!-- Con factura, la confirmación queda abierta para ver el resultado e imprimirla -->
+    <ng-container *ngIf="invoiceRequest">
+      <app-sale-invoice class="mt-[14px] block w-full max-w-[340px]" [saleId]="invoiceRequest.saleId" [receiver]="invoiceRequest.receiver" [ticket]="invoiceRequest.ticket"></app-sale-invoice>
+      <button type="button" (click)="closeDone()" class="mt-[10px] min-h-[44px] w-full max-w-[340px] rounded-xl border-[1px] border-solid border-sage-300 bg-white px-[16px] text-sm font-bold text-sage-800 hover:bg-sage-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700">Listo</button>
+    </ng-container>
   </div>
 
   <!-- Título -->
-  <div class="relative flex-shrink-0 bg-white px-5 pb-2 pr-14 pt-5 sm:px-6 sm:pt-6">
+  <div class="relative flex-shrink-0 bg-white px-5 pb-2 pr-14 pt-5 sm:px-6 sm:pt-6" [attr.inert]="done ? '' : null">
     <!-- X de cierre en la esquina -->
     <button type="button" mat-dialog-close aria-label="Cerrar" title="Cerrar"
       class="absolute right-1.5 top-1.5 z-10 grid h-11 w-11 place-items-center rounded-full text-sage-500 transition-colors hover:bg-sage-100 hover:text-sage-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700 sm:right-3 sm:top-3">
@@ -27,7 +32,7 @@
     <app-guide-hint [step]="5" title="Cobrá" text="Elegí cómo paga el cliente y confirmá el cobro: con eso hacés tu primera venta. Si te avisa que falta abrir la caja, abrila desde el menú Caja."></app-guide-hint>
   </div>
 
-  <mat-dialog-content class="thin-scroll relative min-h-0 flex-1 !max-h-none overflow-y-auto px-5 py-3 sm:flex-none sm:!max-h-[58vh] sm:px-6">
+  <mat-dialog-content [attr.inert]="done ? '' : null" class="thin-scroll relative min-h-0 flex-1 !max-h-none overflow-y-auto px-5 py-3 sm:flex-none sm:!max-h-[58vh] sm:px-6">
     <!-- Productos -->
     <div class="mb-[20px]">
       <div role="heading" aria-level="3" class="mb-[8px] text-sm font-semibold text-sage-700">Productos ordenados</div>
@@ -192,6 +197,8 @@
       <a routerLink="/cash" mat-dialog-close class="ml-1 font-bold underline">Ir a Caja</a>
     </div>
 
+    <app-invoice-option *ngIf="discountedTotal > 0" class="mb-[16px] block empty:hidden" (choiceChange)="invoiceChoice = $event"></app-invoice-option>
+
     <!-- Propina, métodos de pago, vuelto y división en partes iguales -->
     <app-payment-panel
       [total]="discountedTotal"
@@ -201,7 +208,7 @@
     </app-payment-panel>
   </mat-dialog-content>
 
-  <mat-dialog-actions class="relative flex flex-shrink-0 flex-wrap gap-[8px] border-t border-sage-100 bg-white px-[20px] py-[16px] sm:px-6">
+  <mat-dialog-actions [attr.inert]="done ? '' : null" class="relative flex flex-shrink-0 flex-wrap gap-[8px] border-t border-sage-100 bg-white px-[20px] py-[16px] sm:px-6">
     <button type="button" mat-dialog-close class="hidden min-w-[85px] flex-1 items-center justify-center rounded-xl border border-sage-300 bg-white px-[16px] py-[12px] text-sm font-semibold text-sage-800 transition-colors hover:bg-sage-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700 sm:flex">
       Cerrar
     </button>

@@ -1,0 +1,40 @@
+<!-- Factura de esta venta. Nota: Bootstrap define p-3, gap-3, mb-3, border, etc. con !important: se usan valores explícitos -->
+<div *ngIf="status?.active" class="rounded-2xl border-[1px] border-solid border-sage-200 px-[12px] py-[4px]">
+  <label class="mb-[0px] flex min-h-[36px] cursor-pointer select-none items-center justify-between gap-[10px] text-sm font-semibold text-sage-900" [class.cursor-default]="status?.mode === 'always'">
+    <span class="flex items-center gap-[8px]">
+      <mat-icon class="!h-5 !w-5 !text-xl text-cafe-green-700" aria-hidden="true">receipt_long</mat-icon>
+      {{ status?.mode === 'always' ? 'Se emite factura' : 'Emitir factura' }}
+      <span *ngIf="status?.env !== 'produccion'" class="rounded-full bg-cafe-amber-50 px-[8px] py-[1px] text-[11px] font-bold text-cafe-amber-800">Prueba</span>
+    </span>
+    <input *ngIf="status?.mode !== 'always'" type="checkbox" [(ngModel)]="enabled" (ngModelChange)="emit()" class="h-5 w-5 flex-none accent-cafe-green-700" />
+  </label>
+
+  <div *ngIf="enabled" class="flex flex-col gap-[8px] pb-[6px]">
+    <div class="flex gap-[4px] rounded-xl bg-sage-100 p-[3px]" role="radiogroup" aria-label="A nombre de quién es la factura">
+      <button *ngFor="let k of kinds" type="button" role="radio" [attr.aria-checked]="kind === k.value" (click)="kind = k.value; emit()"
+        class="min-h-[32px] flex-1 whitespace-nowrap rounded-[10px] px-[6px] text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700"
+        [ngClass]="kind === k.value ? 'bg-white text-sage-900 shadow-soft' : 'text-sage-600 hover:text-sage-900'">{{ k.label }}</button>
+    </div>
+    <div *ngIf="kind !== 99" class="flex flex-wrap gap-[8px]">
+      <input [(ngModel)]="docNumber" (ngModelChange)="emit()" inputmode="numeric" maxlength="13" autocomplete="off"
+        [placeholder]="kind === 96 ? 'Número de DNI' : 'CUIT del cliente (11 números)'" [attr.aria-label]="kind === 96 ? 'Número de DNI del cliente' : 'CUIT del cliente'"
+        class="min-h-[44px] min-w-[160px] flex-1 rounded-xl border-[1px] border-solid border-sage-300 bg-white px-[12px] text-sm tabular-nums text-sage-900 focus:outline-none focus:ring-2 focus:ring-cafe-green-700/25" />
+      <select *ngIf="kind === 80" [(ngModel)]="ivaCondition" (ngModelChange)="emit()" aria-label="Condición del cliente frente al IVA"
+        class="min-h-[44px] min-w-[160px] flex-1 rounded-xl border-[1px] border-solid border-sage-300 bg-white px-[10px] text-sm text-sage-900 focus:outline-none focus:ring-2 focus:ring-cafe-green-700/25">
+        <option [ngValue]="5">Consumidor final</option>
+        <option [ngValue]="1">Responsable inscripto</option>
+        <option [ngValue]="6">Monotributo</option>
+        <option [ngValue]="4">Exento</option>
+      </select>
+    </div>
+    <div *ngIf="kind !== 99 && !numberValid" role="status" class="text-xs font-semibold text-cafe-amber-800">
+      {{ kind === 96 ? 'Escribí el DNI (7 u 8 números).' : 'Revisá el CUIT: tienen que ser 11 números válidos.' }}
+    </div>
+  </div>
+</div>
+
+<!-- Tiene los datos cargados pero algo falta: se avisa, sin trabar el cobro -->
+<div *ngIf="status && !status.active && status.configured" role="status" class="flex items-start gap-[8px] rounded-xl bg-cafe-amber-50 px-[12px] py-[8px] text-xs font-semibold text-cafe-amber-800">
+  <mat-icon class="!h-[18px] !w-[18px] flex-none !text-[18px]" aria-hidden="true">info</mat-icon>
+  <span>No se puede facturar: {{ status.reason }}.</span>
+</div>

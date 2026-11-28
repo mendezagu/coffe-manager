@@ -7,7 +7,9 @@ import { CashService } from 'src/app/services/cash.service';
 import { PaymentValue } from '../payment-panel/payment-panel.component';
 import { modifiersText, modifiersTotal } from 'src/app/utils/modifiers';
 import { TicketService } from 'src/app/services/ticket.service';
-import { CuentaLine, CuentaRow } from 'src/app/utils/ticket-html';
+import { CuentaData, CuentaLine, CuentaRow } from 'src/app/utils/ticket-html';
+import { InvoiceChoice } from '../invoice-option/invoice-option.component';
+import { InvoiceReceiver } from 'src/app/services/invoice.service';
 import { CheckedVoucher, HotelsService, apiMessage } from 'src/app/services/hotels.service';
 
 @Component({
@@ -37,6 +39,10 @@ export class TotalDialogComponent implements OnInit {
   modifiersText = modifiersText;
   // Cómo se paga (lo arma el panel de pago): propina, pagos y vuelto
   payment: PaymentValue | null = null;
+  // Factura: lo elegido antes de cobrar y, ya cobrada la venta, la que hay que emitir
+  invoiceChoice: InvoiceChoice | null = null;
+  invoiceRequest: { saleId: string; receiver: InvoiceReceiver; ticket: CuentaData } | null = null;
+  private result: { status: string; tableId: string } | null = null;
   // Cobrar solo una parte de la mesa (división de cuenta por platos)
   partial = false;
   // Voucher de hotel (uno por mesa): fija el descuento y no se combina con descuentos manuales
@@ -293,6 +299,7 @@ export class TotalDialogComponent implements OnInit {
       !this.cashBlocked &&
       !!this.payment?.valid &&
       this.chargeLines.length > 0 &&
+      (this.discountedTotal <= 0 || this.invoiceChoice?.valid !== false) &&
       (this.discountedTotal > 0 || (this.payment?.due ?? 0) === 0)
     );
   }
@@ -314,6 +321,9 @@ export class TotalDialogComponent implements OnInit {
     const tableName = this.data.tableName || this.tableName || 'Mesa sin nombre';
     const waiterName = this.data.waiterName || this.waiterName || 'Sin mozo asignado';
     const isPartPayment = this.partial && !this.partialIsFull;
+    // lo elegido y el detalle tal como están al tocar "Cobrar"
+    const invoice = this.invoiceChoice;
+    const ticket = this.cuentaData();
 
     // Cobrar y liberar es UNA sola llamada: o se guarda la venta y se descuentan los platos, o no pasa nada.
     // Solo se informan los descuentos pedidos y cómo se paga; el total lo calcula y guarda el servidor.
@@ -345,14 +355,14 @@ export class TotalDialogComponent implements OnInit {
             ? { title: 'Cobro registrado', sub: `${tableName} sigue abierta con el resto de la cuenta` }
             : { title: '¡Mesa liberada!', sub: `${tableName} quedó lista para el próximo cliente` };
 
-          setTimeout(() => {
-            this.dialogRef.close({
-              status: isPartPayment ? 'parte_cobrada' : 'mesa_liberada',
-              tableId: this.data.tableId,
-            });
-            // La pantalla de mesas se actualiza al cerrarse el diálogo (y por el aviso en vivo del servidor)
-            this.isProcessing = false;
-          }, 1900); // Se ve la confirmación un momento y se cierra
+          this.result = { status: isPartPayment ? 'parte_cobrada' : 'mesa_liberada', tableId: this.data.tableId };
+          if (invoice?.enabled && sale._id && sale.totalAmount > 0) {
+            // Con factura la confirmación queda abierta, hasta tocar "Listo"
+            this.dialogRef.disableClose = true;
+            this.invoiceRequest = { saleId: sale._id, receiver: invoice.receiver, ticket };
+            return;
+          }
+          setTimeout(() => this.closeDone(), 1900); // Se ve la confirmación un momento y se cierra
         },
         error: (error) => {
           console.error('Error al cobrar la mesa:', error);
@@ -365,6 +375,12 @@ export class TotalDialogComponent implements OnInit {
           this.isProcessing = false;
         },
       });
+  }
+
+  // La pantalla de mesas se actualiza al cerrarse el diálogo (y por el aviso en vivo del servidor)
+  closeDone() {
+    this.dialogRef.close(this.result);
+    this.isProcessing = false;
   }
 
   // Propina, total a pagar, medios de pago y vuelto del ticket (según lo elegido en el panel de pago)
@@ -390,6 +406,18 @@ export class TotalDialogComponent implements OnInit {
     const tableName = this.tableName;
     const waiterName = this.waiterName;
     this.isTicketPrinted = true;
+
+    // Ticket impreso con la plantilla única (TicketService)
+    this.tickets.printCuenta(this.cuentaData(), { windowSize: 'width=600,height=400' });
+    // ✅ Guardar log de impresión
+    const logMessage = `Se imprimió <strong>el ticket final</strong> de la mesa <strong>${tableName}</strong> atendida por <strong>${
+      waiterName || 'Sin asignar'
+    }</strong>`;
+    this.gestionService.saveLog(logMessage);
+  }
+
+  // Detalle de lo que se cobra, para el papel (ticket o factura)
+  private cuentaData(): CuentaData {
     const fmt = (n: number) => this.settings.format(n);
 
     // Un renglón por plato. Con extras, el plato muestra su precio base y cada extra su propio importe; el
@@ -428,15 +456,6 @@ export class TotalDialogComponent implements OnInit {
     }
     summary.push(...this.paymentRows());
 
-    // Ticket impreso con la plantilla única (TicketService)
-    this.tickets.printCuenta(
-      { tableName: String(tableName ?? ''), waiterName: String(waiterName ?? ''), lines, summary },
-      { windowSize: 'width=600,height=400' }
-    );
-    // ✅ Guardar log de impresión
-    const logMessage = `Se imprimió <strong>el ticket final</strong> de la mesa <strong>${tableName}</strong> atendida por <strong>${
-      waiterName || 'Sin asignar'
-    }</strong>`;
-    this.gestionService.saveLog(logMessage);
+    return { tableName: String(this.tableName ?? ''), waiterName: String(this.waiterName ?? ''), lines, summary };
   }
 }

@@ -17,6 +17,11 @@ export class FiscalSettingsComponent implements OnInit {
   checking = false;
   result: FiscalCheck | null = null;
 
+  readonly invoiceModes: { value: FiscalData['invoiceMode']; label: string; hint: string }[] = [
+    { value: 'ask', label: 'Elegir en cada venta', hint: 'Quien cobra marca “Emitir factura” cuando corresponde.' },
+    { value: 'always', label: 'Facturar todas las ventas', hint: 'Cada cobro emite su factura, sin tener que marcarlo.' },
+  ];
+
   constructor(private fiscal: FiscalService, public plans: PlanService, private snack: MatSnackBar) {}
 
   ngOnInit(): void {
@@ -33,8 +38,8 @@ export class FiscalSettingsComponent implements OnInit {
 
   private apply(view: FiscalView) {
     this.view = view;
-    const { condition, cuit, pointOfSale, legalName, address, grossIncome, activityStart } = view;
-    this.form = { condition, cuit, pointOfSale, legalName, address, grossIncome, activityStart };
+    const { condition, cuit, pointOfSale, legalName, address, grossIncome, activityStart, invoiceMode } = view;
+    this.form = { condition, cuit, pointOfSale, legalName, address, grossIncome, activityStart, invoiceMode };
   }
 
   // Hay cambios sin guardar: la prueba usa lo guardado

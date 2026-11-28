@@ -54,7 +54,29 @@ export interface CuentaData {
   counter?: { takeaway: boolean; cashierName?: string | null };
   lines: CuentaLine[];
   summary: CuentaRow[];
+  // si la venta tiene factura electrónica, el papel es el comprobante
+  invoice?: TicketInvoice;
 }
+
+export interface TicketInvoice {
+  letter: string;
+  number: string; // 00001-00000002
+  date: string; // aaaammdd
+  cae: string | null;
+  caeExpires: string | null; // aaaammdd
+  docType: number;
+  docNumber: string;
+  ivaCondition: number;
+  ivaLines: string[]; // detalle del IVA (facturas A y B)
+  qrImage: string; // imagen del QR (data:)
+  test: boolean;
+  issuer: { cuit: string; legalName: string; address: string; grossIncome: string; activityStart: string; condition: string };
+}
+
+const ISSUER_CONDITION: Record<string, string> = { monotributo: 'Responsable Monotributo', responsable_inscripto: 'IVA Responsable Inscripto', exento: 'IVA Sujeto Exento' };
+const RECEIVER_CONDITION: Record<number, string> = { 1: 'IVA Responsable Inscripto', 4: 'IVA Sujeto Exento', 5: 'Consumidor Final', 6: 'Responsable Monotributo' };
+const arcaDay = (d: string | null) => (d && d.length === 8 ? `${d.slice(6)}/${d.slice(4, 6)}/${d.slice(0, 4)}` : (d ?? ''));
+const isoDay = (d: string) => d.split('-').reverse().join('/');
 
 export interface TicketOptions {
   // Fecha y hora impresas (por defecto, ahora)
@@ -92,10 +114,17 @@ const CSS = `
   .cuenta .sub p { font-size: 11px; }
   .cuenta .sub p:first-child { margin-left: 6px; }
   .cuenta .big, .cuenta .big strong { font-size: 16px; }
+
+  /* Factura electrónica */
+  .cuenta .inv p { margin: 1px 0; font-size: 11px; word-wrap: break-word; }
+  .cuenta .inv .kind { font-size: 16px; }
+  .cuenta .qr { text-align: center; margin-top: 6px; }
+  .cuenta .qr img { width: 36mm; height: 36mm; }
+  .cuenta .inv .test { text-align: center; border: 1px solid #000; padding: 2px; }
 `;
 
 // Arma la página completa: estilo, contenido y el script que imprime y avisa a la pantalla de origen
-function page(kind: 'comanda' | 'cuenta', inner: string): string {
+function page(kind: 'comanda' | 'cuenta', inner: string, waitImages = false): string {
   return `<html>
   <head>
     <meta charset="utf-8">
@@ -117,10 +146,16 @@ ${inner}
         window.close();
       }
       window.onafterprint = finish;
-      var started = Date.now();
-      window.print();
-      // Si print() esperó a que se cerrara el cuadro (tardó) y el navegador no avisó, se cierra igual
-      if (Date.now() - started > 400) setTimeout(finish, 300);
+      var printed = false;
+      function go() {
+        if (printed) return;
+        printed = true;
+        var started = Date.now();
+        window.print();
+        // Si print() esperó a que se cerrara el cuadro (tardó) y el navegador no avisó, se cierra igual
+        if (Date.now() - started > 400) setTimeout(finish, 300);
+      }
+      ${waitImages ? '// el QR tiene que estar dibujado antes de imprimir\n      window.onload = go;\n      setTimeout(go, 1500);' : 'go();'}
     </script>
   </body>
 </html>`;
@@ -209,7 +244,9 @@ export function buildCuenta(data: CuentaData, brand: TicketBrand, opts: TicketOp
     })
     .join('\n        ');
 
-  const fiscal = brand.headerLines.map((l) => `<p class="fiscal"><strong>${e(l)}</strong></p>`).join('');
+  const inv = data.invoice;
+  // Con factura van los datos fiscales con los que se emitió (no el encabezado ni el pie del ticket común)
+  const fiscal = inv ? invoiceHeader(inv) : brand.headerLines.map((l) => `<p class="fiscal"><strong>${e(l)}</strong></p>`).join('');
 
   return page(
     'cuenta',
@@ -230,6 +267,39 @@ ${items}
       </div>
       <div class="line"></div>
 ${footer(data)}
-      <div class="line"></div>`
+      <div class="line"></div>${inv ? invoiceFooter(inv) : ''}`,
+    !!inv
   );
+}
+
+function invoiceHeader(i: TicketInvoice): string {
+  const e = escapeHtml;
+  const doc = i.docType === 80 ? `CUIT ${e(i.docNumber)}` : i.docType === 96 ? `DNI ${e(i.docNumber)}` : '';
+  const to = doc ? `Cliente: ${doc} · ${e(RECEIVER_CONDITION[i.ivaCondition] ?? '')}` : 'A CONSUMIDOR FINAL';
+  return `<div class="inv">
+          <p class="kind"><strong>FACTURA ${e(i.letter)}</strong></p>
+          <p>Nº ${e(i.number)}</p>
+          <p>Fecha: ${e(arcaDay(i.date))}</p>
+          <p><strong>${e(i.issuer.legalName)}</strong></p>
+          <p>CUIT: ${e(i.issuer.cuit)}</p>
+          <p>${e(i.issuer.address)}</p>
+          <p>Ing. Brutos: ${e(i.issuer.grossIncome)}</p>
+          <p>Inicio de actividades: ${e(isoDay(i.issuer.activityStart))}</p>
+          <p>${e(ISSUER_CONDITION[i.issuer.condition] ?? '')}</p>
+          <div class="line"></div>
+          <p>${to}</p>
+        </div>`;
+}
+
+function invoiceFooter(i: TicketInvoice): string {
+  const e = escapeHtml;
+  return `
+      <div class="inv">
+        ${i.ivaLines.map((l) => `<p>${e(l)}</p>`).join('')}
+        <p>CAE: ${e(i.cae)}</p>
+        <p>Vto. CAE: ${e(arcaDay(i.caeExpires))}</p>
+        ${i.qrImage ? `<div class="qr"><img src="${e(i.qrImage)}" alt="QR del comprobante"></div>` : ''}
+        ${i.test ? '<p class="test">COMPROBANTE DE PRUEBA · SIN VALIDEZ FISCAL</p>' : ''}
+      </div>
+      <p class="spacer"><br></p>`;
 }
