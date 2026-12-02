@@ -2,6 +2,7 @@ import { AfterViewInit, Component, ElementRef, HostListener, NgZone, OnDestroy, 
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MenuDialogComponent } from '../menu-dialog/menu-dialog.component';
+import { modifiersTotal } from 'src/app/utils/modifiers';
 import { OrderInfoDialogComponent } from '../order-info-dialog/order-info-dialog.component';
 import { GestionService, MenuItem, Table, Waiter } from 'src/app/services/gestionService';
 import { WaiterDialogComponent } from '../waiter-dialog/waiter-dialog.component';
@@ -401,6 +402,26 @@ export class CardComponent implements OnInit, AfterViewInit, OnDestroy {
     return this.isFree(table) ? 'free' : 'busy';
   }
 
+  // Tamaño del nombre dentro del dibujo de la mesa: cuanto más largo, más chico (hasta dos renglones)
+  iconNameClass(name: string): string {
+    const n = (name ?? '').length;
+    return n <= 5 ? 'mt-n1' : n <= 8 ? 'mt-n2' : n <= 12 ? 'mt-n3' : 'mt-n4';
+  }
+
+  // Lo que lleva consumido la mesa, a precio de lista y sin descuentos (igual al "Total" de la pantalla de cobro)
+  private priceIndex?: { src: MenuItem[]; byId: Map<string, number> };
+  tableTotal(table: Table): number {
+    if (!this.menuItems.length) return 0;
+    if (this.priceIndex?.src !== this.menuItems) this.priceIndex = { src: this.menuItems, byId: new Map(this.menuItems.map((m) => [m._id, m.price])) };
+    let sum = 0;
+    for (const order of (table.orders ?? []) as any[]) {
+      const id = typeof order.menuItem === 'object' ? order.menuItem?._id : order.menuItem;
+      const price = this.priceIndex.byId.get(id);
+      if (price !== undefined) sum += (price + modifiersTotal(order.modifiers)) * (order.quantity ?? 1);
+    }
+    return Math.round(sum * 100) / 100;
+  }
+
   // Tamaño del nombre según su largo, para que entre entero en la ficha
   nameSizeClass(name: string): string {
     const n = (name ?? '').length;
@@ -490,13 +511,26 @@ export class CardComponent implements OnInit, AfterViewInit, OnDestroy {
   trackOption = (_: number, o: { key: string }) => o.key;
 
   // Filtro por estado: un toque, con la cantidad de cada uno a la vista
-  get statusOptions(): { key: 'all' | 'free' | 'busy' | 'qr'; label: string; count: number }[] {
-    const opts: { key: 'all' | 'free' | 'busy' | 'qr'; label: string; count: number }[] = [
+  get statusOptions(): { key: 'all' | 'free' | 'busy' | 'qr'; label: string; count: number; hint?: string }[] {
+    const opts: { key: 'all' | 'free' | 'busy' | 'qr'; label: string; count: number; hint?: string }[] = [
       { key: 'all', label: 'Todas', count: this.tables.length },
       { key: 'free', label: 'Libres', count: this.freeCount },
       { key: 'busy', label: 'Ocupadas', count: this.busyCount },
     ];
-    if (this.settings.value.qrActive) opts.push({ key: 'qr', label: 'Por QR', count: this.qrTablesCount });
+    if (this.settings.value.qrActive) opts.push({ key: 'qr', label: 'Piden atención', count: this.qrTablesCount, hint: 'Pidieron por QR, llaman al mozo o piden la cuenta' });
+    return opts;
+  }
+
+  // Formas de ver las mesas, con una frase que explica cada una
+  get viewOptions(): { key: string; mode: 'grouped' | 'flat' | 'plan'; label: string; hint: string; icon: string; active: boolean }[] {
+    const mode = this.effectiveMode;
+    const opts: { key: string; mode: 'grouped' | 'flat' | 'plan'; label: string; hint: string; icon: string; active: boolean }[] = this.hasSectors
+      ? [
+          { key: 'grouped', mode: 'grouped', label: 'Por sector', hint: 'Elegís un sector y ves solo sus mesas', icon: 'view_agenda', active: mode === 'grouped' },
+          { key: 'flat', mode: 'flat', label: 'Todas juntas', hint: 'Todas las mesas en una sola lista', icon: 'grid_view', active: mode === 'flat' },
+        ]
+      : [{ key: 'grouped', mode: 'grouped', label: 'Lista', hint: 'Todas las mesas en una lista', icon: 'grid_view', active: mode !== 'plan' }];
+    if (this.isDesktop) opts.push({ key: 'plan', mode: 'plan', label: 'Plano', hint: 'Las mesas ubicadas como en tu salón', icon: 'map', active: mode === 'plan' });
     return opts;
   }
 

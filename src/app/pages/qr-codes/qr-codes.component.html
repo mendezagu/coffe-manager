@@ -8,11 +8,11 @@
   <!-- Pedido por QR apagado: no se muestran ni se generan códigos -->
   <div *ngIf="view.planIncluded && !view.active" class="p-[20px] sm:p-[24px] rounded-2xl bg-white shadow-soft flex flex-col sm:flex-row sm:items-center gap-[16px]">
     <div class="flex-1 min-w-0">
-      <p class="font-bold text-sage-900 m-0 mb-[4px]">El pedido por QR está apagado</p>
-      <p class="text-sm text-sage-600 m-0">
+      <div class="font-bold text-sage-900 mb-[6px]">El pedido por QR está apagado</div>
+      <div class="text-sm leading-relaxed text-sage-600">
         Mientras esté apagado no se muestran ni se generan códigos. Activalo en <strong>Mi negocio</strong> (sección "Pedido por QR en la mesa")
         y volvé acá para generar los QR de tus mesas.
-      </p>
+      </div>
     </div>
     <a routerLink="/settings" class="inline-flex items-center justify-center gap-[8px] px-[18px] py-[10px] rounded-xl bg-cafe-green-700 hover:bg-cafe-green-800 text-white text-sm font-semibold no-underline flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700 focus-visible:ring-offset-2">
       <mat-icon class="!w-5 !h-5 !text-xl">business</mat-icon>Ir a Mi negocio
@@ -22,19 +22,19 @@
   <ng-container *ngIf="view.active">
 
     <!-- Dirección -->
-    <section class="p-[16px] rounded-2xl bg-sage-50 border-[1px] border-sage-200 mb-[20px]">
-      <label for="qr-base" class="block text-sm font-bold text-sage-800 mb-[4px]">Dirección de tu sistema</label>
-      <p class="text-xs text-sage-600 m-0 mb-[10px]">
+    <section class="p-[20px] rounded-2xl bg-sage-50 border-[1px] border-sage-200 mb-[24px]">
+      <label for="qr-base" class="block text-sm font-bold text-sage-800 mb-[6px]">Dirección de tu sistema</label>
+      <div class="text-xs leading-relaxed text-sage-600 mb-[14px]">
         Es la dirección que lleva el QR. <strong>Tiene que ser la definitiva</strong> (la de tu app ya publicada): si la cambiás después, hay que volver a imprimir los QR.
-      </p>
-      <div class="flex flex-col sm:flex-row gap-[8px]">
+      </div>
+      <div class="flex flex-col sm:flex-row gap-[10px]">
         <input id="qr-base" name="qrBase" [(ngModel)]="baseUrl" (keydown.enter)="saveBase()" placeholder="https://mi-restaurante.com"
           class="flex-1 px-[12px] py-[9px] rounded-xl border-[1px] border-sage-300 bg-white text-sm" />
         <button type="button" (click)="saveBase()" class="px-[16px] py-[9px] rounded-xl bg-white border-[1px] border-sage-300 text-sm font-bold">Actualizar QR</button>
       </div>
-      <p *ngIf="baseIsLocal" class="text-xs text-cafe-red-700 font-medium m-0 mt-[8px]" role="alert">
+      <div *ngIf="baseIsLocal" class="mt-[14px] text-xs font-medium leading-relaxed text-cafe-red-700" role="alert">
         Esta dirección solo funciona en esta computadora o en tu red. Los clientes no van a poder abrirla: usá la dirección pública de tu sistema antes de imprimir.
-      </p>
+      </div>
     </section>
 
     <!-- Sin mesas -->
@@ -43,11 +43,11 @@
     <!-- Todavía no se generaron los QR -->
     <div *ngIf="view.tables.length > 0 && cards.length === 0" class="p-[24px] sm:p-[32px] rounded-2xl border-[1px] border-dashed border-sage-300 text-center">
       <div class="w-14 h-14 mx-auto mb-[12px] rounded-xl bg-cafe-mint-500 text-cafe-green-900 flex items-center justify-center"><mat-icon class="!w-8 !h-8 !text-[32px]">qr_code_2</mat-icon></div>
-      <p class="font-bold text-sage-900 m-0 mb-[4px]">Todavía no generaste los QR de tus mesas</p>
-      <p class="text-sm text-sage-600 m-0 mb-[16px]">
+      <div class="font-bold text-sage-900 mb-[6px]">Todavía no generaste los QR de tus mesas</div>
+      <div class="mb-[18px] text-sm leading-relaxed text-sage-600">
         Se crea un código único y secreto para cada una de tus {{ view.tables.length }} {{ view.tables.length === 1 ? 'mesa' : 'mesas' }}.
         Después podés imprimirlos y pegarlos en cada mesa.
-      </p>
+      </div>
       <button type="button" (click)="generate()" [disabled]="busy"
         class="inline-flex items-center gap-[8px] px-[22px] py-[12px] rounded-xl bg-cafe-green-700 hover:bg-cafe-green-800 text-white text-sm font-semibold disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700 focus-visible:ring-offset-2">
         <mat-icon class="!w-5 !h-5 !text-xl">qr_code_2</mat-icon>{{ busy ? 'Generando…' : 'Generar QR' }}
@@ -78,11 +78,11 @@
       <div class="grid gap-[14px] sm:grid-cols-2 lg:grid-cols-3">
         <article *ngFor="let c of visibleCards" class="p-[16px] rounded-2xl border-[1px] border-sage-200 bg-white flex flex-col items-center text-center">
           <div role="heading" aria-level="3" class="text-sm font-semibold text-sage-700 m-0">{{ c.name }}</div>
-          <p class="text-xs text-sage-500 m-0 mb-[8px]">{{ c.sector || 'Sin sector' }}</p>
+          <div class="mb-[10px] mt-[2px] text-xs text-sage-500">{{ c.sector || 'Sin sector' }}</div>
           <img [src]="c.image" [alt]="'QR de ' + c.name" class="w-[168px] h-[168px]" />
-          <p *ngIf="view.requirePin" class="text-xs text-sage-600 m-0 mt-[8px]">
+          <div *ngIf="view.requirePin" class="mt-[10px] text-xs text-sage-600">
             Código de mesa actual: <strong class="text-sm tracking-widest text-sage-900">{{ c.pin }}</strong>
-          </p>
+          </div>
           <div class="flex flex-wrap justify-center gap-[6px] mt-[12px]">
             <button type="button" (click)="print([c])" class="inline-flex items-center gap-[4px] px-[12px] py-[7px] rounded-xl border-[1px] border-sage-300 text-xs font-bold">
               <mat-icon class="!w-4 !h-4 !text-base">print</mat-icon> Imprimir
@@ -97,9 +97,9 @@
         </article>
       </div>
 
-      <p class="text-xs text-sage-500 mt-[18px] mb-0">
+      <div class="mt-[20px] text-xs leading-relaxed text-sage-500">
         <strong>Regenerar</strong> sirve si alguien fotografió el QR o se perdió: el QR viejo deja de funcionar de inmediato.
-      </p>
+      </div>
     </ng-container>
   </ng-container>
 </ng-container>

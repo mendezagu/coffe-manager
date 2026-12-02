@@ -33,6 +33,7 @@ export interface CuentaLine {
   name: string;
   suffix?: string; // "(PROMO)", "(10% off)"
   quantity: number;
+  unitPrice?: string; // precio de una unidad, ya con formato
   amount: string; // ya con formato de moneda
   mods?: CuentaSubLine[]; // extras con su importe
   discount?: CuentaSubLine; // renglón de descuento cuando el plato tiene extras
@@ -60,6 +61,8 @@ export interface CuentaData {
 
 export interface TicketInvoice {
   letter: string;
+  type: number; // código de comprobante de ARCA (1 A, 6 B, 11 C y sus notas de crédito)
+  issuedAt?: string; // momento en que se autorizó, para imprimir la hora
   credit?: boolean; // nota de crédito
   associated?: string; // en una nota de crédito, la factura que anula
   number: string; // 00001-00000002
@@ -79,6 +82,19 @@ const ISSUER_CONDITION: Record<string, string> = { monotributo: 'Responsable Mon
 const RECEIVER_CONDITION: Record<number, string> = { 1: 'IVA Responsable Inscripto', 4: 'IVA Sujeto Exento', 5: 'Consumidor Final', 6: 'Responsable Monotributo' };
 const arcaDay = (d: string | null) => (d && d.length === 8 ? `${d.slice(6)}/${d.slice(4, 6)}/${d.slice(0, 4)}` : (d ?? ''));
 const isoDay = (d: string) => d.split('-').reverse().join('/');
+
+// Fecha del comprobante, con la hora si se autorizó ese mismo día
+function invoiceDate(i: TicketInvoice): string {
+  const at = i.issuedAt ? new Date(i.issuedAt) : null;
+  if (!at || isNaN(at.getTime())) return arcaDay(i.date);
+  const two = (n: number) => String(n).padStart(2, '0');
+  const sameDay = `${at.getFullYear()}${two(at.getMonth() + 1)}${two(at.getDate())}` === i.date;
+  return sameDay ? `${arcaDay(i.date)} ${two(at.getHours())}:${two(at.getMinutes())}` : arcaDay(i.date);
+}
+
+const PAYMENT_TEXT: Record<string, string> = { efectivo: 'Pago en efectivo', transferencia: 'Pago por transferencia', qr: 'Pago con QR', tarjeta: 'Pago con tarjeta' };
+// "QR: $100" se confundía con el código QR de la factura: se dice que es la forma de pago
+export const paymentText = (method: string) => PAYMENT_TEXT[method] ?? `Pago (${method})`;
 
 export interface TicketOptions {
   // Fecha y hora impresas (por defecto, ahora)
@@ -112,7 +128,8 @@ const CSS = `
   .cuenta .header, .cuenta .order-list, .cuenta .totals { font-size: 14px; }
   .cuenta .title { margin-left: 4rem; }
   .cuenta .fiscal strong, .cuenta .foot, .cuenta .foot strong { font-size: 10px; }
-  .cuenta .item p { font-size: 12px; }
+  .cuenta .item { margin-bottom: 3px; }
+  .cuenta .item p { font-size: 12px; margin: 0; }
   .cuenta .sub p { font-size: 11px; }
   .cuenta .sub p:first-child { margin-left: 6px; }
   .cuenta .big, .cuenta .big strong { font-size: 16px; }
@@ -120,6 +137,7 @@ const CSS = `
   /* Factura electrónica */
   .cuenta .inv p { margin: 1px 0; font-size: 11px; word-wrap: break-word; }
   .cuenta .inv .kind { font-size: 16px; }
+  .cuenta .inv .code { font-size: 11px; }
   .cuenta .qr { text-align: center; margin-top: 6px; }
   .cuenta .qr img { width: 36mm; height: 36mm; }
   .cuenta .inv .test { text-align: center; border: 1px solid #000; padding: 2px; }
@@ -234,7 +252,8 @@ export function buildCuenta(data: CuentaData, brand: TicketBrand, opts: TicketOp
     .map((l) => {
       const name = [l.name, l.suffix?.trim()].filter(Boolean).join(' ');
       return [
-        `      <div class="order-item item"><p>${e(name)}</p><p>x${e(l.quantity)}</p><p>${e(l.amount)}</p></div>`,
+        // el nombre va en su renglón: así no se parte al compartirlo con la cantidad y el importe
+        `      <div class="item"><p class="name">${e(name)}</p><div class="order-item"><p>${e(l.unitPrice ? `${l.quantity} x ${l.unitPrice}` : `x${l.quantity}`)}</p><p>${e(l.amount)}</p></div></div>`,
         ...(l.mods ?? []).map(sub),
         ...(l.discount ? [sub(l.discount)] : []),
       ].join('\n');
@@ -260,7 +279,7 @@ export function buildCuenta(data: CuentaData, brand: TicketBrand, opts: TicketOp
         <div class="line"></div>
         ${fiscal}
         <div class="line"></div>
-        <p>${when(opts)}</p>
+        ${inv ? '' : `<p>${when(opts)}</p>`}
       </div>
       <div class="order-list">
 ${items}
@@ -281,9 +300,10 @@ function invoiceHeader(i: TicketInvoice): string {
   const doc = i.docType === 80 ? `CUIT ${e(i.docNumber)}` : i.docType === 96 ? `DNI ${e(i.docNumber)}` : '';
   const to = doc ? `Cliente: ${doc} · ${e(RECEIVER_CONDITION[i.ivaCondition] ?? '')}` : 'A CONSUMIDOR FINAL';
   return `<div class="inv">
-          <p class="kind"><strong>${i.credit ? 'NOTA DE CRÉDITO' : 'FACTURA'} ${e(i.letter)}</strong></p>
+          <p><strong>ORIGINAL</strong></p>
+          <p class="kind"><strong>${i.credit ? 'NOTA DE CRÉDITO' : 'FACTURA'} ${e(i.letter)}</strong> <span class="code">Cód. ${e(String(i.type).padStart(3, '0'))}</span></p>
           <p>Nº ${e(i.number)}</p>
-          <p>Fecha: ${e(arcaDay(i.date))}</p>${i.associated ? `<p>Comprobante asociado: ${e(i.associated)}</p>` : ''}
+          <p>Fecha: ${e(invoiceDate(i))}</p>${i.associated ? `<p>Comprobante asociado: ${e(i.associated)}</p>` : ''}
           <p><strong>${e(i.issuer.legalName)}</strong></p>
           <p>CUIT: ${e(i.issuer.cuit)}</p>
           <p>${e(i.issuer.address)}</p>

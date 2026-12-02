@@ -10,7 +10,7 @@ import { UserService } from 'src/app/services/user.service';
 import { MenuItem } from 'src/app/models/coffe.models';
 import { ConfirmService } from 'src/app/components/confirm-dialog/confirm-dialog.component';
 import { PaymentValue } from 'src/app/components/payment-panel/payment-panel.component';
-import { CuentaData, CuentaLine, CuentaRow } from 'src/app/utils/ticket-html';
+import { CuentaData, CuentaLine, CuentaRow, paymentText } from 'src/app/utils/ticket-html';
 import { InvoiceChoice } from 'src/app/components/invoice-option/invoice-option.component';
 import { InvoiceReceiver } from 'src/app/services/invoice.service';
 
@@ -427,16 +427,16 @@ export class CounterComponent implements OnInit, OnDestroy {
   // Detalle de la venta para el papel (ticket común o factura)
   private saleTicket(sale: any): CuentaData {
     const fmt = (n: number) => this.settings.format(n);
-    const labels: Record<string, string> = { efectivo: 'Efectivo', transferencia: 'Transferencia', qr: 'QR', tarjeta: 'Tarjeta' };
     const lines: CuentaLine[] = (sale.items ?? []).map((i: any) => ({
       name: i.name,
       suffix: i.isPromo ? '(PROMO)' : '',
       quantity: i.quantity,
+      unitPrice: fmt(i.unitPrice),
       amount: fmt(i.lineTotal),
     }));
     const summary: CuentaRow[] = [{ label: 'Total:', value: fmt(sale.totalAmount), big: true }];
     if (sale.tipAmount > 0) summary.push({ label: 'Propina:', value: fmt(sale.tipAmount) });
-    for (const p of sale.payments ?? []) summary.push({ text: `${labels[p.method] ?? p.method}: ${fmt(p.amount)}` });
+    for (const p of sale.payments ?? []) summary.push({ text: `${paymentText(p.method)}: ${fmt(p.amount)}` });
     if (sale.change > 0) summary.push({ label: 'Vuelto:', value: fmt(sale.change) });
     return { tableName: 'Mostrador', waiterName: '', counter: { takeaway: !!sale.takeaway, cashierName: sale.cashierName }, lines, summary };
   }

@@ -1,4 +1,4 @@
-import { buildComanda, buildCuenta, escapeHtml, TicketBrand } from './ticket-html';
+import { buildComanda, buildCuenta, escapeHtml, paymentText, TicketBrand, TicketInvoice } from './ticket-html';
 
 describe('ticket-html (plantilla única de comanda y cuenta)', () => {
   const brand: TicketBrand = { name: 'Café Central', logoUrl: null, headerLines: ['CUIT: 30-1'] };
@@ -61,6 +61,48 @@ describe('ticket-html (plantilla única de comanda y cuenta)', () => {
     expect(html).toContain('<p>Efectivo: $ 100</p>');
     expect(html).toContain('CUIT: 30-1');
     expect(html).toContain('Atendido por:</strong> Lucía');
+  });
+
+  it('cada producto lleva su nombre arriba y debajo cantidad por precio e importe', () => {
+    const html = buildCuenta(
+      { tableName: '4', waiterName: 'Lucía', lines: [{ name: 'Pizza', quantity: 2, unitPrice: '$ 500', amount: '$ 1.000' }], summary: [] },
+      brand,
+      { date },
+    );
+    expect(html).toContain('<p class="name">Pizza</p>');
+    expect(html).toContain('<p>2 x $ 500</p><p>$ 1.000</p>');
+  });
+
+  it('la factura dice ORIGINAL, su código y una sola fecha con la hora', () => {
+    const invoice: TicketInvoice = {
+      letter: 'B',
+      type: 6,
+      number: '00001-00000001',
+      date: '20261017',
+      issuedAt: new Date(2026, 9, 17, 14, 5).toISOString(),
+      cae: '1',
+      caeExpires: '20261027',
+      docType: 99,
+      docNumber: '0',
+      ivaCondition: 5,
+      ivaLines: [],
+      qrImage: '',
+      test: false,
+      issuer: { cuit: '20000000001', legalName: 'Café', address: 'Calle 1', grossIncome: 'Exento', activityStart: '2024-03-01', condition: 'responsable_inscripto' },
+    };
+    const html = buildCuenta({ tableName: '4', waiterName: 'Lucía', lines: [], summary: [], invoice }, brand, { date });
+    expect(html).toContain('ORIGINAL');
+    expect(html).toContain('Cód. 006');
+    expect(html).toContain('Fecha: 17/10/2026 14:05');
+    expect(html).not.toContain(date.toLocaleString());
+    // autorizada otro día: solo la fecha del comprobante
+    const later = buildCuenta({ tableName: '4', waiterName: '', lines: [], summary: [], invoice: { ...invoice, issuedAt: new Date(2026, 9, 19, 9, 0).toISOString() } }, brand, { date });
+    expect(later).toContain('Fecha: 17/10/2026</p>');
+  });
+
+  it('la forma de pago no se confunde con el código QR', () => {
+    expect(paymentText('qr')).toBe('Pago con QR');
+    expect(paymentText('efectivo')).toBe('Pago en efectivo');
   });
 
   it('el papel imprime y avisa a la pantalla de origen, pero ya no la recarga', () => {

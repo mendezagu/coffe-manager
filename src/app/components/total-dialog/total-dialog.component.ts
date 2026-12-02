@@ -7,7 +7,7 @@ import { CashService } from 'src/app/services/cash.service';
 import { PaymentValue } from '../payment-panel/payment-panel.component';
 import { modifiersText, modifiersTotal } from 'src/app/utils/modifiers';
 import { TicketService } from 'src/app/services/ticket.service';
-import { CuentaData, CuentaLine, CuentaRow } from 'src/app/utils/ticket-html';
+import { CuentaData, CuentaLine, CuentaRow, paymentText } from 'src/app/utils/ticket-html';
 import { InvoiceChoice } from '../invoice-option/invoice-option.component';
 import { InvoiceReceiver } from 'src/app/services/invoice.service';
 import { CheckedVoucher, HotelsService, apiMessage } from 'src/app/services/hotels.service';
@@ -387,7 +387,6 @@ export class TotalDialogComponent implements OnInit {
   private paymentRows(): CuentaRow[] {
     const p = this.payment;
     const fmt = (n: number) => this.settings.format(n);
-    const labels: Record<string, string> = { efectivo: 'Efectivo', transferencia: 'Transferencia', qr: 'QR', tarjeta: 'Tarjeta' };
     const rows: CuentaRow[] = [];
     if (this.partial && !this.partialIsFull) rows.push({ text: 'Cuenta dividida: esta es una parte', bold: true });
     if (!p) return rows;
@@ -395,7 +394,7 @@ export class TotalDialogComponent implements OnInit {
       rows.push({ label: 'Propina:', value: fmt(p.tip) });
       rows.push({ label: 'Total a pagar:', value: fmt(p.due), big: true });
     }
-    for (const x of p.payments) rows.push({ text: `${labels[x.method] ?? x.method}: ${fmt(x.amount)}` });
+    for (const x of p.payments) rows.push({ text: `${paymentText(x.method)}: ${fmt(x.amount)}` });
     if (p.change > 0) rows.push({ label: 'Vuelto:', value: fmt(p.change) });
     return rows;
   }
@@ -436,6 +435,8 @@ export class TotalDialogComponent implements OnInit {
           name: order.name,
           suffix,
           quantity: qty,
+          // con extras, el precio del plato solo: cada extra muestra el suyo
+          unitPrice: fmt(mods.length ? (order.basePrice ?? order.price) : order.price),
           amount: fmt(itemAmount),
           mods: mods.map((m) => ({
             text: `+ ${m.name}${qty > 1 && m.priceDelta ? ` x${qty}` : ''}`,

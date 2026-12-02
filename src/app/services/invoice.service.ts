@@ -27,6 +27,8 @@ export interface Invoice {
   status: 'pending' | 'authorized' | 'rejected';
   env: 'homologacion' | 'produccion';
   letter: string;
+  type: number; // código de comprobante de ARCA
+  issuedAt: string; // cuándo se autorizó
   credit: boolean; // nota de crédito
   creditOf?: { id: string; letter: string; pointOfSale: number; number: number | null } | null;
   pointOfSale: number;
@@ -62,7 +64,7 @@ export interface SoldDetail {
   takeaway: boolean;
   totalAmount: number;
   globalDiscountPct: number;
-  items: { name: string; quantity: number; lineTotal: number; isPromo: boolean }[];
+  items: { name: string; quantity: number; unitPrice: number; discountPct: number; lineTotal: number; isPromo: boolean }[];
 }
 
 // Venta cobrada sin factura
@@ -123,7 +125,7 @@ export class InvoiceService {
       invoice.letter === 'A'
         ? [`Neto gravado: ${fmt(invoice.net)}`, `IVA 21%: ${fmt(invoice.iva)}`]
         : invoice.letter === 'B'
-          ? ['Régimen de Transparencia Fiscal al Consumidor (Ley 27.743)', `IVA contenido: ${fmt(invoice.iva)}`]
+          ? ['Régimen de Transparencia Fiscal al Consumidor (Ley 27.743)', `IVA contenido: ${fmt(invoice.iva)}`, `Otros Impuestos Nacionales Indirectos: ${fmt(0)}`]
           : [];
     const of = invoice.creditOf;
     const associated = of?.number ? `Factura ${of.letter} ${invoiceNumber(of)}` : '';

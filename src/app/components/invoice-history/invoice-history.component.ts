@@ -221,7 +221,14 @@ export class InvoiceHistoryComponent implements OnInit {
     }
     const gross = sale.items.reduce((s, l) => s + l.lineTotal, 0);
     if (gross - i.total > 0.005) summary.unshift({ label: 'Subtotal:', value: fmt(gross) }, { label: 'Descuento:', value: `-${fmt(gross - i.total)}` });
-    return { ...base, lines: sale.items.map((l) => ({ name: l.name, suffix: l.isPromo ? '(PROMO)' : '', quantity: l.quantity, amount: fmt(l.lineTotal) })) };
+    const lines = sale.items.map((l) => ({
+      name: l.name,
+      suffix: l.isPromo ? '(PROMO)' : l.discountPct > 0 ? `(${l.discountPct}% off)` : '',
+      quantity: l.quantity,
+      unitPrice: l.unitPrice != null ? fmt(l.unitPrice) : undefined,
+      amount: fmt(l.lineTotal),
+    }));
+    return { ...base, lines };
   }
 
   private message(e: any, fallback: string): string {

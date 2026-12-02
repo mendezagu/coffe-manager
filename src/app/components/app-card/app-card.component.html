@@ -151,7 +151,7 @@
         <button type="button" (click)="filterOpen = !filterOpen" [attr.aria-expanded]="filterOpen" aria-controls="floorFilters"
           class="inline-flex min-h-[44px] flex-none items-center gap-[8px] rounded-xl border-[1px] border-solid border-sage-300 bg-white px-[14px] text-sm font-semibold text-sage-800 shadow-soft transition-colors hover:bg-sage-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--floor-action)]">
           <mat-icon class="!h-5 !w-5 !text-xl" aria-hidden="true">tune</mat-icon>
-          Filtros
+          Filtros y vista
           <span *ngIf="filterCount" class="inline-flex h-[20px] min-w-[20px] items-center justify-center rounded-full bg-[#2ed0ab] px-[5px] text-xs font-bold tabular-nums text-[#084440]">{{ filterCount }}</span>
           <mat-icon class="!h-5 !w-5 !text-xl" aria-hidden="true">{{ filterOpen ? 'expand_less' : 'expand_more' }}</mat-icon>
         </button>
@@ -170,42 +170,40 @@
 
       <ng-container *ngIf="filterOpen">
         <div class="fixed inset-0 z-40" (click)="filterOpen = false" aria-hidden="true"></div>
-        <div id="floorFilters" class="absolute left-0 top-[calc(100%+8px)] z-50 flex max-h-[70vh] w-full flex-col gap-[14px] overflow-y-auto rounded-2xl border-[1px] border-solid border-[var(--floor-line)] bg-[var(--floor-panel)] p-[16px] shadow-dialog sm:w-[580px]">
-            <div class="grid grid-cols-1 gap-[8px] sm:grid-cols-[72px_minmax(0,1fr)] sm:gap-[12px]" role="group" aria-label="Estado">
-              <span class="text-sm text-sage-600 sm:leading-[40px]">Estado</span>
-              <div class="flex flex-wrap gap-[8px]">
-                <button *ngFor="let o of statusOptions; trackBy: trackOption" type="button" (click)="pickStatus(o.key)" [attr.aria-pressed]="statusFilter === o.key"
-                  class="inline-flex min-h-[40px] items-center gap-[8px] rounded-full border-[1px] border-solid px-[14px] text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700"
-                  [ngClass]="statusFilter === o.key ? 'border-[#2ed0ab] bg-[#2ed0ab] font-semibold text-[#084440]' : 'border-sage-200 bg-white font-medium text-sage-700 hover:border-sage-300'">
-                  <span *ngIf="o.key === 'free'" class="h-[10px] w-[10px] flex-none rounded-full border-[2px] border-solid" [ngClass]="statusFilter === o.key ? 'border-[#084440]' : 'border-[var(--floor-free-dot)]'" aria-hidden="true"></span>
-                  <span *ngIf="o.key === 'busy'" class="h-[10px] w-[10px] flex-none rounded-full bg-[var(--floor-busy-accent)]" aria-hidden="true"></span>
-                  <span *ngIf="o.key === 'qr'" class="h-[9px] w-[9px] flex-none rotate-45 rounded-[2px] bg-[var(--floor-alert-bg)]" aria-hidden="true"></span>
-                  {{ o.label }}<span class="text-xs tabular-nums opacity-75">{{ o.count }}</span>
-                </button>
-              </div>
-            </div>
+        <div id="floorFilters" class="absolute left-0 top-[calc(100%+8px)] z-50 flex max-h-[70vh] w-full flex-col gap-[18px] overflow-y-auto rounded-2xl border-[1px] border-solid border-[var(--floor-line)] bg-[var(--floor-panel)] p-[18px] shadow-dialog sm:w-[600px]">
 
+          <!-- Qué mesas se ven -->
+          <div role="group" aria-label="Qué mesas ver">
+            <div class="text-sm font-bold text-sage-900">Qué mesas ver</div>
+            <div class="mt-[12px] flex flex-wrap gap-[8px]">
+              <button *ngFor="let o of statusOptions; trackBy: trackOption" type="button" (click)="pickStatus(o.key)" [attr.aria-pressed]="statusFilter === o.key" [attr.title]="o.hint || null"
+                class="inline-flex min-h-[40px] items-center gap-[8px] rounded-full border-[1px] border-solid px-[14px] text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700"
+                [ngClass]="statusFilter === o.key ? 'border-[#2ed0ab] bg-[#2ed0ab] font-semibold text-[#084440]' : 'border-sage-200 bg-white font-medium text-sage-700 hover:border-sage-300'">
+                <span *ngIf="o.key === 'free'" class="h-[10px] w-[10px] flex-none rounded-full border-[2px] border-solid" [ngClass]="statusFilter === o.key ? 'border-[#084440]' : 'border-[var(--floor-free-dot)]'" aria-hidden="true"></span>
+                <span *ngIf="o.key === 'busy'" class="h-[10px] w-[10px] flex-none rounded-full bg-[var(--floor-busy-accent)]" aria-hidden="true"></span>
+                <span *ngIf="o.key === 'qr'" class="h-[9px] w-[9px] flex-none rotate-45 rounded-[2px] bg-[var(--floor-alert-bg)]" aria-hidden="true"></span>
+                {{ o.label }}<span class="text-xs tabular-nums opacity-75">{{ o.count }}</span>
+              </button>
+            </div>
+            <!-- div y no p: el estilo global de los <p> (mat-typography) pisa los márgenes -->
+            <div *ngIf="settings.value.qrActive" class="mt-[14px] text-xs leading-relaxed text-sage-600"><strong class="font-semibold text-sage-700">Piden atención:</strong> clientes que pidieron por QR, llaman al mozo o piden la cuenta.</div>
+          </div>
+
+          <!-- Cómo se ven -->
           <ng-container *ngIf="hasSectors || isDesktop">
             <div class="border-t border-[var(--floor-line)]"></div>
-            <div class="grid grid-cols-1 gap-[8px] sm:grid-cols-[72px_minmax(0,1fr)] sm:gap-[12px]" role="group" aria-label="Vista">
-              <span class="text-sm text-sage-600 sm:leading-[40px]">Vista</span>
-              <div class="flex flex-wrap gap-[8px]">
-                <ng-container *ngIf="hasSectors; else plainList">
-                  <button type="button" (click)="setViewMode('grouped')" [attr.aria-pressed]="effectiveMode === 'grouped'" [disabled]="editingPlan"
-                    class="inline-flex min-h-[40px] items-center gap-[8px] rounded-full border-[1px] border-solid px-[14px] text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700"
-                    [ngClass]="effectiveMode === 'grouped' ? 'border-[#2ed0ab] bg-[#2ed0ab] font-semibold text-[#084440]' : 'border-sage-200 bg-white font-medium text-sage-700 hover:border-sage-300'">Sectores</button>
-                  <button type="button" (click)="setViewMode('flat')" [attr.aria-pressed]="effectiveMode === 'flat'" [disabled]="editingPlan"
-                    class="inline-flex min-h-[40px] items-center gap-[8px] rounded-full border-[1px] border-solid px-[14px] text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700"
-                    [ngClass]="effectiveMode === 'flat' ? 'border-[#2ed0ab] bg-[#2ed0ab] font-semibold text-[#084440]' : 'border-sage-200 bg-white font-medium text-sage-700 hover:border-sage-300'">Conjunta</button>
-                </ng-container>
-                <ng-template #plainList>
-                  <button type="button" (click)="setViewMode('grouped')" [attr.aria-pressed]="effectiveMode !== 'plan'" [disabled]="editingPlan"
-                    class="inline-flex min-h-[40px] items-center gap-[8px] rounded-full border-[1px] border-solid px-[14px] text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700"
-                    [ngClass]="effectiveMode !== 'plan' ? 'border-[#2ed0ab] bg-[#2ed0ab] font-semibold text-[#084440]' : 'border-sage-200 bg-white font-medium text-sage-700 hover:border-sage-300'">Lista</button>
-                </ng-template>
-                <button *ngIf="isDesktop" type="button" (click)="setViewMode('plan')" [attr.aria-pressed]="effectiveMode === 'plan'" [disabled]="editingPlan"
-                  class="inline-flex min-h-[40px] items-center gap-[8px] rounded-full border-[1px] border-solid px-[14px] text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700"
-                  [ngClass]="effectiveMode === 'plan' ? 'border-[#2ed0ab] bg-[#2ed0ab] font-semibold text-[#084440]' : 'border-sage-200 bg-white font-medium text-sage-700 hover:border-sage-300'">Plano</button>
+            <div role="group" aria-label="Cómo ver las mesas">
+              <div class="text-sm font-bold text-sage-900">Cómo verlas</div>
+              <div class="mt-[12px] grid grid-cols-1 gap-[8px] sm:grid-cols-3">
+                <button *ngFor="let v of viewOptions; trackBy: trackOption" type="button" (click)="setViewMode(v.mode)" [attr.aria-pressed]="v.active" [disabled]="editingPlan"
+                  class="flex min-h-[72px] items-start gap-[10px] rounded-xl border-[1px] border-solid px-[12px] py-[10px] text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  [ngClass]="v.active ? 'border-[#2ed0ab] bg-cafe-green-50' : 'border-sage-200 bg-white hover:border-sage-300'">
+                  <mat-icon class="!h-6 !w-6 flex-none !text-2xl" [ngClass]="v.active ? 'text-cafe-green-700' : 'text-sage-500'" aria-hidden="true">{{ v.icon }}</mat-icon>
+                  <span class="min-w-0">
+                    <span class="block text-sm font-bold text-sage-900">{{ v.label }}</span>
+                    <span class="mt-[2px] block text-xs leading-snug text-sage-600">{{ v.hint }}</span>
+                  </span>
+                </button>
               </div>
             </div>
           </ng-container>
@@ -278,8 +276,6 @@
           class="relative flex min-h-[128px] min-w-0 flex-col justify-between rounded-2xl p-[16px] text-left transition duration-150 hover:-translate-y-[1px] hover:shadow-soft-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--floor-action)] focus-visible:ring-offset-2 active:scale-[0.98] motion-reduce:transform-none"
           [ngClass]="tileStyles[tileTone(table)].tile">
           <span *ngIf="isGuide(table) && !(table.orders && table.orders.length)" class="pointer-events-none absolute right-0 top-0 z-10 rounded-bl-xl rounded-tr-2xl bg-[#e6834a] px-[10px] py-[3px] text-[11px] font-extrabold uppercase tracking-wide text-[#3b1a08]">Empezá acá</span>
-          <!-- Mesa libre: el "+" muestra que desde acá se abre el pedido -->
-          <span *ngIf="tileTone(table) === 'free' && !isGuide(table)" class="mt-add" aria-hidden="true"><mat-icon>add</mat-icon></span>
           <ng-container *ngTemplateOutlet="tileBody; context: { $implicit: table, name: group.name }"></ng-container>
         </button>
       </div>
@@ -304,7 +300,6 @@
             class="absolute flex min-w-0 flex-col justify-between overflow-hidden rounded-2xl p-[16px] text-left transition-shadow duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--floor-action)] focus-visible:ring-offset-2"
             [ngClass]="[tileStyles[tileTone(it.table)].tile, editingPlan ? 'cursor-grab touch-none select-none active:cursor-grabbing' : 'hover:shadow-soft-lg motion-safe:active:scale-[0.98]']">
             <span *ngIf="isGuide(it.table) && !(it.table.orders && it.table.orders.length)" class="pointer-events-none absolute right-0 top-0 z-10 rounded-bl-xl rounded-tr-2xl bg-[#e6834a] px-[10px] py-[3px] text-[11px] font-extrabold uppercase tracking-wide text-[#3b1a08]">Empezá acá</span>
-            <span *ngIf="!editingPlan && tileTone(it.table) === 'free' && !isGuide(it.table)" class="mt-add" aria-hidden="true"><mat-icon>add</mat-icon></span>
             <ng-container *ngTemplateOutlet="tileBody; context: { $implicit: it.table, name: group.name }"></ng-container>
           </button>
         </div>
@@ -395,30 +390,35 @@
 </div>
 </div>
 
-<!-- Contenido de una ficha de mesa (nombre, estado y mozo): lo usan la grilla y el plano -->
+<!-- Contenido de una ficha de mesa (la usan la grilla y el plano): arriba el dibujo de la mesa con su nombre y el estado,
+     abajo quién la atiende y lo que lleva consumido -->
 <ng-template #tileBody let-table let-name="name">
-          <span class="block min-w-0">
-            <span *ngIf="tileSector(table, name)" class="mb-[3px] block truncate text-[11px] font-semibold uppercase leading-none tracking-wider opacity-60">{{ tileSector(table, name) }}</span>
-            <span class="block min-w-0 break-words font-inter font-bold leading-tight" [ngClass]="nameSizeClass(tileTitle(table, name))">{{ tileTitle(table, name) }}</span>
-          </span>
-          <span class="mt-[10px] block min-w-0">
-            <span class="flex items-center gap-[8px] text-sm font-semibold">
-              <span class="h-[10px] w-[10px] flex-none" [ngClass]="tileStyles[tileTone(table)].dot"></span>
-              <span class="min-w-0 flex-1" [ngClass]="tileTone(table) === 'alert' ? 'line-clamp-2 leading-tight' : 'truncate'">{{ tileTone(table) === 'alert' ? tileReason(table) : isFree(table) ? 'Libre' : 'Ocupada' }}</span>
-              <span *ngIf="table.orders && table.orders.length" class="flex h-[22px] min-w-[22px] flex-none items-center justify-center rounded-full px-[6px] text-xs font-bold tabular-nums" [ngClass]="tileStyles[tileTone(table)].count" [attr.title]="table.orders.length + (table.orders.length === 1 ? ' orden' : ' órdenes')">{{ table.orders.length }}</span>
-            </span>
-            <span class="mt-[2px] block truncate text-sm" [ngClass]="tileStyles[tileTone(table)].sub">
-              <ng-container *ngIf="tileTone(table) === 'alert'"><span [class.font-bold]="waitingLate(table)" class="tabular-nums">{{ waitText(table) || (table.waiterId && table.waiterName?.trim() ? table.waiterName : 'Sin mozo') }}</span></ng-container>
-              <ng-container *ngIf="tileTone(table) !== 'alert' && readyCount(table) > 0"><span class="font-semibold text-[var(--floor-ready)]">✓ {{ readyCount(table) === 1 ? '1 plato listo' : readyCount(table) + ' platos listos' }}</span></ng-container>
-              <!-- Ocupada: cuánto lleva abierta y quién la atiende. Libre: sólo se nombra al mozo si lo tiene (el "Sin mozo" repetido en cada mesa libre era ruido). -->
-              <ng-container *ngIf="tileTone(table) !== 'alert' && !(readyCount(table) > 0)">
-                <ng-container *ngIf="!isFree(table)">
-                  <span *ngIf="elapsedText(table)" class="mr-[10px] tabular-nums" [class.font-bold]="elapsedLong(table)"><mat-icon class="mt-meta" aria-hidden="true">schedule</mat-icon>{{ elapsedText(table) }}</span>
-                  <ng-container *ngIf="table.waiterId && table.waiterName?.trim(); else sinMozoOcupada"><mat-icon class="mt-meta" aria-hidden="true">person</mat-icon>{{ table.waiterName }}</ng-container>
-                  <ng-template #sinMozoOcupada><span class="font-semibold">Sin mozo</span></ng-template>
-                </ng-container>
-                <ng-container *ngIf="isFree(table) && table.waiterId && table.waiterName?.trim()">{{ table.waiterName }}</ng-container>
-              </ng-container>
-            </span>
-          </span>
+  <span class="mt-head flex min-w-0 flex-wrap items-start justify-between gap-x-[8px] gap-y-[6px]">
+    <span class="mt-icon" aria-hidden="true">
+      <i class="c-t"></i><i class="c-b"></i><i class="c-l"></i><i class="c-r"></i>
+      <span class="mt-top" [ngClass]="iconNameClass(tileTitle(table, name))">{{ tileTitle(table, name) }}</span>
+    </span>
+    <span class="flex min-w-0 max-w-full flex-col items-end gap-[4px]">
+      <!-- En la mesa "Empezá acá" la etiqueta de la guía ocupa este lugar -->
+      <ng-container *ngIf="!(isGuide(table) && !(table.orders && table.orders.length))">
+        <!-- Algo espera a alguien (pedido por QR, llama al mozo, pide la cuenta): el motivo, bien a la vista -->
+        <span *ngIf="tileTone(table) === 'alert'; else estado" class="mt-pill mt-pill--alert" [attr.title]="tileReason(table)"><span class="mt-pill__text">{{ tileReason(table) }}</span></span>
+        <ng-template #estado><span class="mt-pill">{{ isFree(table) ? 'Libre' : 'Ocupada' }}</span></ng-template>
+      </ng-container>
+      <span *ngIf="tileTone(table) === 'alert' && waitText(table)" class="mt-sub tabular-nums" [class.font-bold]="waitingLate(table)">{{ waitText(table) }}</span>
+      <span *ngIf="tileTone(table) !== 'alert' && readyCount(table) > 0" class="mt-sub font-semibold text-[var(--floor-ready)]">✓ {{ readyCount(table) === 1 ? '1 plato listo' : readyCount(table) + ' platos listos' }}</span>
+      <span *ngIf="tileTone(table) !== 'alert' && !(readyCount(table) > 0) && !isFree(table) && elapsedText(table)" class="mt-sub tabular-nums" [class.font-bold]="elapsedLong(table)"><mat-icon class="mt-meta" aria-hidden="true">schedule</mat-icon>{{ elapsedText(table) }}</span>
+    </span>
+  </span>
+  <span class="mt-foot">
+    <span class="mt-who">
+      <ng-container *ngIf="!isFree(table)">
+        <mat-icon class="mt-meta" aria-hidden="true">person</mat-icon>{{ table.waiterId && table.waiterName?.trim() ? table.waiterName : 'Sin mozo' }}
+      </ng-container>
+      <ng-container *ngIf="isFree(table)">{{ table.waiterId && table.waiterName?.trim() ? table.waiterName : (tileSector(table, name) || 'Sin pedidos') }}</ng-container>
+    </span>
+    <span *ngIf="!isFree(table) && tableTotal(table) > 0" class="mt-total">{{ tableTotal(table) | money:true }}</span>
+    <!-- Mesa libre: el "+" muestra que desde acá se abre el pedido -->
+    <span *ngIf="tileTone(table) === 'free' && !isGuide(table) && !editingPlan" class="mt-plus" aria-hidden="true"><mat-icon>add</mat-icon></span>
+  </span>
 </ng-template>
