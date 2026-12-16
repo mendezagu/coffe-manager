@@ -45,9 +45,11 @@ html.dark .border-cafe-red-300 { border-color: #87372c !important; }
 html.dark .border-sage-100 { border-color: #26272f !important; }
 html.dark .border-sage-200 { border-color: #2a2b37 !important; }
 html.dark .border-sage-300 { border-color: #383a49 !important; }
+html.dark .border-sage-400 { border-color: #555868 !important; }
 html.dark .border-yellow-200 { border-color: #876b16 !important; }
 html.dark .divide-sage-100 > :not([hidden]) ~ :not([hidden]) { border-color: #26272f !important; }
 html.dark .divide-sage-200 > :not([hidden]) ~ :not([hidden]) { border-color: #2a2b37 !important; }
+html.dark .focus-visible\:bg-sage-50:focus-visible { background-color: #23242f !important; }
 html.dark .focus\:bg-white:focus { background-color: #1c1c25 !important; }
 html.dark .hover\:bg-cafe-amber-100:hover { background-color: #593b30 !important; }
 html.dark .hover\:bg-cafe-green-100:hover { background-color: #214a48 !important; }

@@ -264,7 +264,7 @@
         <div role="heading" aria-level="2" class="font-inter text-lg font-bold text-sage-900">{{ group.name }}</div>
         <span class="inline-flex flex-none items-center gap-[7px] rounded-full bg-white px-[10px] py-[5px] text-xs font-semibold tabular-nums text-sage-700 shadow-soft">
           <span class="h-[8px] w-[8px] rounded-full" [ngClass]="occupiedIn(group) ? 'bg-[var(--floor-busy-accent)]' : 'bg-[var(--floor-free-dot)]'" aria-hidden="true"></span>
-          {{ occupiedIn(group) ? occupiedIn(group) + ' de ' + group.tables.length + (group.tables.length === 1 ? ' ocupada' : ' ocupadas') : (group.tables.length === 1 ? 'Libre' : 'Todas libres') }}
+          {{ group.key === '__late__' ? 'Más de ' + overdueMinutes + ' min' : occupiedIn(group) ? occupiedIn(group) + ' de ' + group.tables.length + (group.tables.length === 1 ? ' ocupada' : ' ocupadas') : (group.tables.length === 1 ? 'Libre' : 'Todas libres') }}
         </span>
         <span class="h-[1px] min-w-0 flex-1 bg-[var(--floor-line)]" aria-hidden="true"></span>
       </div>
@@ -272,7 +272,7 @@
       <div *ngIf="!planActive" class="grid grid-cols-[repeat(auto-fill,minmax(148px,1fr))] gap-[10px] sm:grid-cols-[repeat(auto-fill,minmax(196px,1fr))] sm:gap-[14px]">
         <button *ngFor="let table of group.tables; trackBy: trackTable" type="button" (click)="tileClick(table)"
           [attr.aria-label]="shortName(table, group.name) + ': ' + (tileTone(table) === 'alert' ? 'necesita atención, ' + tileReason(table) + (waitText(table) ? ', ' + waitText(table) : '') : isFree(table) ? 'libre' : 'ocupada') + (table.waiterId && table.waiterName?.trim() ? ', mozo ' + table.waiterName : '') + (elapsedText(table) ? ', abierta hace ' + elapsedText(table) : '')"
-          [class.guide-pulse]="isGuide(table) && !(table.orders && table.orders.length)" [attr.data-guide-table]="isGuide(table) && !(table.orders && table.orders.length) ? '1' : null" [class.floor-late]="waitingLate(table)"
+          [class.guide-pulse]="isGuide(table) && !(table.orders && table.orders.length)" [attr.data-guide-table]="isGuide(table) && !(table.orders && table.orders.length) ? '1' : null" [class.floor-late]="waitingLate(table)" [class.mt--overdue]="isOverdue(table)"
           class="relative flex min-h-[128px] min-w-0 flex-col justify-between rounded-2xl p-[16px] text-left transition duration-150 hover:-translate-y-[1px] hover:shadow-soft-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--floor-action)] focus-visible:ring-offset-2 active:scale-[0.98] motion-reduce:transform-none"
           [ngClass]="tileStyles[tileTone(table)].tile">
           <span *ngIf="isGuide(table) && !(table.orders && table.orders.length)" class="pointer-events-none absolute right-0 top-0 z-10 rounded-bl-xl rounded-tr-2xl bg-[#e6834a] px-[10px] py-[3px] text-[11px] font-extrabold uppercase tracking-wide text-[#3b1a08]">Empezá acá</span>
@@ -294,7 +294,7 @@
             (pointerdown)="planDown($event, it.table, canvas)" (pointermove)="planMove($event)" (pointerup)="planUp()" (pointercancel)="planUp()"
             (keydown)="planKey($event, it.table)"
             [attr.aria-label]="shortName(it.table, group.name) + ': ' + (tileTone(it.table) === 'alert' ? 'necesita atención' : isFree(it.table) ? 'libre' : 'ocupada') + (editingPlan ? '. Con las flechas se mueve de lugar' : '')"
-            [class.floor-late]="!editingPlan && waitingLate(it.table)"
+            [class.floor-late]="!editingPlan && waitingLate(it.table)" [class.mt--overdue]="!editingPlan && isOverdue(it.table)"
             [class.guide-pulse]="!editingPlan && isGuide(it.table) && !(it.table.orders && it.table.orders.length)" [attr.data-guide-table]="!editingPlan && isGuide(it.table) && !(it.table.orders && it.table.orders.length) ? '1' : null"
             [style.left.%]="it.x" [style.top.%]="it.y" [style.width.px]="planBaseW" [style.height.px]="planBaseH" [style.margin-left.px]="-planBaseW / 2" [style.margin-top.px]="-planBaseH / 2" [style.scale]="planFit"
             class="absolute flex min-w-0 flex-col justify-between overflow-hidden rounded-2xl p-[16px] text-left transition-shadow duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--floor-action)] focus-visible:ring-offset-2"
@@ -417,7 +417,7 @@
       </ng-container>
       <ng-container *ngIf="isFree(table)">{{ table.waiterId && table.waiterName?.trim() ? table.waiterName : (tileSector(table, name) || 'Sin pedidos') }}</ng-container>
     </span>
-    <span *ngIf="!isFree(table) && tableTotal(table) > 0" class="mt-total">{{ tableTotal(table) | money:true }}</span>
+    <span *ngIf="roleValue === 'admin' && !isFree(table) && tableTotal(table) > 0" class="mt-total">{{ tableTotal(table) | money:true }}</span>
     <!-- Mesa libre: el "+" muestra que desde acá se abre el pedido -->
     <span *ngIf="tileTone(table) === 'free' && !isGuide(table) && !editingPlan" class="mt-plus" aria-hidden="true"><mat-icon>add</mat-icon></span>
   </span>

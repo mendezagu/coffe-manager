@@ -1,3 +1,4 @@
+import { ConfirmService } from 'src/app/components/confirm-dialog/confirm-dialog.component';
 import { Component, Inject, OnInit } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { GestionService, MenuItem } from '../../services/gestionService';
@@ -27,6 +28,7 @@ export class OrderInfoDialogComponent implements OnInit {
     private gestionService: GestionService,
     private userService: UserService,
     private settings: SettingsService,
+    private confirmDialog: ConfirmService,
   ) {
     this.table = data;
     console.log(this.table, 'Mesa seleccionada');
@@ -174,7 +176,7 @@ export class OrderInfoDialogComponent implements OnInit {
         console.error('Error guardando cambios:', error);
         // si el motivo es de negocio (ej: no hay stock para subir la cantidad), se muestra tal cual
         const message = String(error?.message ?? '');
-        alert(message && !message.startsWith('Error ') ? message : 'Error al actualizar las órdenes. Por favor, inténtalo de nuevo.');
+        this.confirmDialog.notice(message && !message.startsWith('Error ') ? message : 'Error al actualizar las órdenes. Por favor, inténtalo de nuevo.');
       }
     );
   }

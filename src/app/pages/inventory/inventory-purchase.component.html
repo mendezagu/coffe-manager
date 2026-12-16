@@ -1,0 +1,194 @@
+<form (ngSubmit)="save()" class="rounded-2xl bg-white p-[16px] shadow-soft sm:p-[20px]" aria-labelledby="buy-title">
+  <div id="buy-title" role="heading" aria-level="2" class="m-0 font-jakarta text-lg font-bold text-sage-900">Cargar compra</div>
+  <p class="m-0 mt-[4px] text-sm text-sage-600">Anotá lo que llegó y cuánto pagaste: el precio por kilo, litro o unidad lo calculamos nosotros. ¿Es algo que ya tenías? Cargalo igual y dejá el precio vacío.</p>
+
+  <div class="mt-[16px] grid gap-[10px] sm:grid-cols-2">
+    <label class="block">
+      <span class="mb-[6px] block text-sm font-medium text-sage-700">Proveedor <span class="font-normal">(opcional)</span></span>
+      <input name="supplier" [(ngModel)]="supplier" maxlength="80" class="h-[44px] w-full rounded-xl border border-sage-300 bg-white px-[12px] text-sm" />
+    </label>
+    <label class="block">
+      <span class="mb-[6px] block text-sm font-medium text-sage-700">Nota <span class="font-normal">(opcional)</span></span>
+      <input name="note" [(ngModel)]="note" maxlength="200" placeholder="Ej: factura 123" class="h-[44px] w-full rounded-xl border border-sage-300 bg-white px-[12px] text-sm" />
+    </label>
+  </div>
+
+  <!-- Traer los renglones de una lista o de un archivo -->
+  <div class="mt-[16px] flex flex-wrap gap-[8px]">
+    <button type="button" (click)="openPaste()" [attr.aria-expanded]="importMode === 'paste'"
+      class="inline-flex min-h-[44px] items-center gap-[8px] rounded-xl border border-sage-300 bg-white px-[14px] text-sm font-semibold text-sage-800 hover:bg-sage-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700">
+      <mat-icon class="!h-5 !w-5 !text-xl" aria-hidden="true">content_paste</mat-icon> Pegar lista
+    </button>
+    <button type="button" (click)="file.click()"
+      class="inline-flex min-h-[44px] items-center gap-[8px] rounded-xl border border-sage-300 bg-white px-[14px] text-sm font-semibold text-sage-800 hover:bg-sage-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700">
+      <mat-icon class="!h-5 !w-5 !text-xl" aria-hidden="true">upload_file</mat-icon> Importar Excel o PDF
+    </button>
+    <input #file type="file" class="hidden" accept=".xlsx,.xls,.csv,.txt,.pdf" (change)="onFile($event)" />
+  </div>
+  <p *ngIf="importError" class="m-0 mt-[8px] text-xs font-medium text-cafe-red-700" role="alert">{{ importError }}</p>
+
+  <div *ngIf="importMode === 'paste'" class="mt-[12px] rounded-2xl bg-sage-50 p-[14px]">
+    <label class="block">
+      <span class="mb-[6px] block text-sm font-medium text-sage-700">Una línea por cosa que llegó: qué es, cuánto y cuánto pagaste</span>
+      <textarea name="paste" [(ngModel)]="pasteText" rows="6" spellcheck="false"
+        placeholder="leche 20 l 24000&#10;muzzarella 10 kg 90000&#10;orégano 1 kg 8500"
+        class="w-full rounded-xl border border-sage-300 bg-white px-[14px] py-[12px] text-sm text-sage-900 focus:border-cafe-green-700 focus:outline-none"></textarea>
+    </label>
+    <div class="mt-[10px] flex flex-wrap gap-[8px]">
+      <button type="button" (click)="usePasted()" [disabled]="!pasteText.trim()"
+        class="min-h-[44px] rounded-xl bg-cafe-green-700 px-[16px] text-sm font-bold text-white hover:bg-cafe-green-800 disabled:opacity-50">Pasar a renglones</button>
+      <button type="button" (click)="closeImport()" class="min-h-[44px] rounded-xl border border-sage-300 bg-white px-[16px] text-sm font-semibold text-sage-700 hover:bg-sage-50">Cancelar</button>
+    </div>
+  </div>
+
+  <div *ngIf="importMode === 'columns'" class="mt-[12px] max-w-[620px] rounded-2xl bg-sage-50 p-[16px]">
+    <ng-container *ngIf="askColumns">
+      <p class="m-0 text-sm font-bold text-sage-900">No me di cuenta de qué es cada columna de {{ fileName }}</p>
+      <p class="m-0 mt-[2px] text-xs text-sage-600">Decime qué hay en cada una. Las que no sirvan, dejalas en «No importar».</p>
+      <ul class="m-0 mt-[12px] list-none space-y-[8px] p-0">
+        <li *ngFor="let f of fields; let c = index" class="grid grid-cols-1 items-center gap-[6px] sm:grid-cols-[minmax(0,1fr)_200px]">
+          <span class="min-w-0 break-words text-sm text-sage-900">Donde dice <strong>{{ columnSample(c) || columnTitle(c) }}</strong> es…</span>
+          <select [name]="'field' + c" [ngModel]="f" (ngModelChange)="setField(c, $event)" [attr.aria-label]="'Qué es ' + columnTitle(c)"
+            class="h-[44px] w-full rounded-xl border border-sage-300 bg-white px-[10px] text-sm">
+            <option *ngFor="let o of fieldOptions" [value]="o.value">{{ o.label }}</option>
+          </select>
+        </li>
+      </ul>
+    </ng-container>
+
+    <fieldset *ngIf="askPrice && fields.includes('paid')" class="m-0 border-0 p-0" [class.mt-[16px]]="askColumns">
+      <ng-container *ngIf="priceExample as e; else priceGeneric">
+        <legend class="mb-[8px] p-0 text-sm font-bold text-sage-900">En tu archivo dice: {{ e.name }}, {{ e.qty }}, {{ e.price }}. ¿Qué son esos {{ e.price }}?</legend>
+        <label class="flex min-h-[44px] items-center gap-[10px] text-sm text-sage-800"><input type="radio" name="priceKind" [value]="false" [(ngModel)]="priceIsUnit" class="accent-[#2ed0ab]" /> Lo que pagué por los {{ e.qty }}</label>
+        <label class="flex min-h-[44px] items-center gap-[10px] text-sm text-sage-800"><input type="radio" name="priceKind" [value]="true" [(ngModel)]="priceIsUnit" class="accent-[#2ed0ab]" /> Lo que sale cada {{ e.perUnit }}</label>
+      </ng-container>
+      <ng-template #priceGeneric>
+        <legend class="mb-[8px] p-0 text-sm font-bold text-sage-900">¿El precio de tu archivo qué es?</legend>
+        <label class="flex min-h-[44px] items-center gap-[10px] text-sm text-sage-800"><input type="radio" name="priceKind" [value]="false" [(ngModel)]="priceIsUnit" class="accent-[#2ed0ab]" /> Lo que pagué en total por ese insumo</label>
+        <label class="flex min-h-[44px] items-center gap-[10px] text-sm text-sage-800"><input type="radio" name="priceKind" [value]="true" [(ngModel)]="priceIsUnit" class="accent-[#2ed0ab]" /> Lo que sale cada kilo, litro o unidad</label>
+      </ng-template>
+    </fieldset>
+
+    <div class="mt-[14px] flex flex-wrap gap-[8px]">
+      <button type="button" (click)="useTable()"
+        class="min-h-[44px] rounded-xl bg-cafe-green-700 px-[16px] text-sm font-bold text-white hover:bg-cafe-green-800">Continuar</button>
+      <button type="button" (click)="closeImport()" class="min-h-[44px] rounded-xl border border-sage-300 bg-white px-[16px] text-sm font-semibold text-sage-700 hover:bg-sage-50">Cancelar</button>
+    </div>
+  </div>
+
+  <div *ngIf="duplicateMessage as msg" class="mt-[16px] flex items-start gap-[12px] rounded-2xl bg-cafe-amber-50 p-[14px]" role="alert">
+    <mat-icon class="flex-none text-cafe-amber-800" aria-hidden="true">warning</mat-icon>
+    <div class="min-w-0">
+      <p class="m-0 text-sm font-bold text-cafe-amber-800">¿Esta lista no la cargaste ya?</p>
+      <p class="m-0 mt-[2px] text-sm text-sage-800">{{ msg }} Si la guardás, el stock se va a sumar otra vez.</p>
+    </div>
+  </div>
+
+  <datalist id="buy-items">
+    <option *ngFor="let i of items" [value]="i.name"></option>
+  </datalist>
+
+  <!-- En pantalla ancha es una tabla: los títulos van una sola vez arriba. En pantallas chicas, cada campo lleva el suyo. -->
+  <div class="mt-[18px] hidden items-end gap-[10px] border-b border-sage-200 pb-[8px] text-xs font-bold text-sage-600 xl:grid xl:grid-cols-[minmax(0,1.5fr)_150px_150px_minmax(0,1.05fr)_130px_44px]" aria-hidden="true">
+    <span>¿Qué llegó?</span>
+    <span>¿Cuánto llegó?</span>
+    <span>¿Cuánto pagaste?</span>
+    <span>Te sale</span>
+    <span>Avisar cuando el stock baje de</span>
+    <span></span>
+  </div>
+
+  <ul class="m-0 mt-[12px] list-none p-0 xl:mt-0">
+    <li *ngFor="let r of rows; let n = index; trackBy: trackRow" class="border-b border-sage-100 py-[12px]">
+      <div class="grid grid-cols-2 gap-[10px] xl:items-center xl:grid-cols-[minmax(0,1.5fr)_150px_150px_minmax(0,1.05fr)_130px_44px]">
+        <label class="col-span-2 block min-w-0 xl:col-span-1">
+          <span class="mb-[6px] block text-xs font-bold text-sage-600 xl:hidden">¿Qué llegó?</span>
+          <span class="flex gap-[8px]">
+            <input [name]="'name' + r.id" [(ngModel)]="r.name" (ngModelChange)="onName(r)" list="buy-items" maxlength="60" autocomplete="off" placeholder="Ej: Café en grano" [attr.aria-label]="'Qué llegó, renglón ' + (n + 1)"
+              class="h-[44px] min-w-0 flex-1 rounded-xl border border-sage-300 bg-white px-[12px] text-sm" />
+            <button type="button" (click)="removeRow(r)" [attr.aria-label]="'Quitar renglón ' + (n + 1)"
+              class="grid h-[44px] w-[44px] flex-none place-items-center rounded-xl text-sage-500 hover:bg-cafe-red-50 hover:text-cafe-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700 xl:hidden"><mat-icon aria-hidden="true">close</mat-icon></button>
+          </span>
+        </label>
+
+        <div class="min-w-0">
+          <span class="mb-[6px] block text-xs font-bold text-sage-600 xl:hidden">¿Cuánto llegó?</span>
+          <span class="input-box flex items-center overflow-hidden rounded-xl border border-sage-300 bg-white">
+            <input [name]="'qty' + r.id" [(ngModel)]="r.quantity" type="number" min="0" step="any" inputmode="decimal" placeholder="0" [attr.aria-label]="'Cantidad, renglón ' + (n + 1)"
+              class="input-bare h-[42px] w-full min-w-0 flex-1 border-0 bg-transparent px-[12px] text-sm" />
+            <select [name]="'unit' + r.id" [(ngModel)]="r.unit" [attr.aria-label]="'Unidad, renglón ' + (n + 1)"
+              class="input-bare h-[42px] w-[60px] flex-none border-0 border-l border-sage-200 bg-white px-[4px] text-sm text-sage-700">
+              <option *ngFor="let u of units(r)" [value]="u.value">{{ unitShort(u.value) }}</option>
+            </select>
+          </span>
+        </div>
+
+        <label class="block min-w-0">
+          <span class="mb-[6px] block text-xs font-bold text-sage-600 xl:hidden">¿Cuánto pagaste?</span>
+          <span class="input-box flex items-center overflow-hidden rounded-xl border border-sage-300 bg-white gap-[6px] px-[12px]">
+            <span class="text-sm text-sage-500" aria-hidden="true">$</span>
+            <input [name]="'paid' + r.id" [(ngModel)]="r.paid" inputmode="decimal" autocomplete="off" placeholder="opcional" [attr.aria-label]="'Cuánto pagaste, renglón ' + (n + 1)"
+              class="input-bare h-[42px] w-full min-w-0 flex-1 border-0 bg-transparent p-0 text-sm" />
+          </span>
+        </label>
+
+        <div class="min-w-0">
+          <span class="mb-[6px] block text-xs font-bold text-sage-600 xl:hidden">Te sale</span>
+          <div class="flex min-h-[44px] flex-col justify-center xl:pl-[4px]">
+            <ng-container *ngIf="cost(r) as c; else noCost">
+              <span class="text-sm font-bold text-sage-900">{{ c.text }}</span>
+              <span *ngIf="c.compare" class="text-xs leading-tight" [ngClass]="c.tone">{{ c.compare }}</span>
+            </ng-container>
+            <ng-template #noCost><span class="text-sm text-sage-400">–</span></ng-template>
+          </div>
+        </div>
+
+        <label class="block min-w-0">
+          <span class="mb-[6px] block text-xs font-bold text-sage-600 xl:hidden">Avisar cuando el stock baje de</span>
+          <span class="input-box flex items-center overflow-hidden rounded-xl border border-sage-300 bg-white gap-[6px] px-[12px]">
+            <input [name]="'min' + r.id" [ngModel]="minValue(r)" (ngModelChange)="setMin(r, $event)" type="number" min="0" step="any" inputmode="decimal" [placeholder]="(item(r)?.minStock || 0) > 0 ? formatQty(item(r)!.minStock, item(r)!.unit) : 'sin aviso'" [attr.aria-label]="'Avisar cuando el stock baje de, renglón ' + (n + 1)"
+              class="input-bare h-[42px] w-full min-w-0 flex-1 border-0 bg-transparent p-0 text-sm" />
+            <span *ngIf="minValue(r) !== null" class="flex-none text-sm text-sage-500">{{ unitShort(r.unit) }}</span>
+          </span>
+        </label>
+
+        <button type="button" (click)="removeRow(r)" [attr.aria-label]="'Quitar renglón ' + (n + 1)"
+          class="hidden h-[44px] w-[44px] place-items-center rounded-xl text-sage-500 hover:bg-cafe-red-50 hover:text-cafe-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700 xl:grid"><mat-icon aria-hidden="true">close</mat-icon></button>
+      </div>
+
+      <div *ngIf="r.name.trim()" class="mt-[6px] flex flex-wrap items-center gap-x-[8px] gap-y-[4px] text-xs text-sage-600">
+        <ng-container *ngIf="item(r) as it; else fresh">
+          <span class="rounded-full bg-cafe-green-50 px-[8px] py-[2px] font-bold text-cafe-green-700">Ya lo tenés</span>
+          <span>{{ formatQty(it.onHand, it.unit) }} → <strong class="text-sage-900">{{ formatQty(after(r, it), it.unit) }}</strong></span>
+        </ng-container>
+        <ng-template #fresh>
+          <span class="rounded-full bg-cafe-amber-50 px-[8px] py-[2px] font-bold text-cafe-amber-800">Nuevo</span>
+          <ng-container *ngIf="similar(r) as s">
+            <span>¿Es «{{ s.name }}»?</span>
+            <button type="button" (click)="useItem(r, s)" class="min-h-[36px] rounded-lg px-[8px] font-semibold text-cafe-green-700 hover:bg-sage-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700">Sí, usar ese</button>
+          </ng-container>
+        </ng-template>
+      </div>
+      <label *ngIf="r.name.trim()" class="mt-[8px] flex max-w-[340px] items-center gap-[10px]">
+        <span class="flex-none text-xs font-bold text-sage-600">Categoría</span>
+        <app-category-select class="min-w-0 flex-1" [value]="category(r)" [known]="items" [label]="'Categoría de ' + r.name" (valueChange)="r.category = $event"></app-category-select>
+      </label>
+      <p *ngIf="r.warn" class="m-0 mt-[6px] text-xs font-medium text-cafe-amber-800" role="status">{{ r.warn }}</p>
+      <p *ngIf="problem(r) as p" class="m-0 mt-[6px] text-xs font-medium text-cafe-red-700" role="status">{{ p }}</p>
+    </li>
+  </ul>
+
+  <button type="button" (click)="addRow()"
+    class="mt-[12px] flex min-h-[44px] w-full items-center justify-center rounded-xl border border-dashed border-cafe-green-700/40 bg-cafe-green-50 text-sm font-bold text-cafe-green-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700">+ Agregar otro renglón</button>
+
+  <div class="mt-[16px] flex flex-wrap items-center gap-[10px] border-t border-sage-200 pt-[16px]">
+    <div class="w-full sm:w-auto">
+      <span class="block text-xs text-sage-600">Total de la compra · {{ filled.length === 1 ? '1 insumo' : filled.length + ' insumos' }}</span>
+      <strong class="block text-2xl tabular-nums text-sage-900">{{ total | money }}</strong>
+    </div>
+    <button type="button" (click)="cancel()" [disabled]="busy"
+      class="min-h-[46px] flex-1 rounded-xl border border-sage-300 bg-white px-[20px] text-sm font-bold text-sage-800 hover:bg-sage-50 disabled:opacity-50 sm:ml-auto sm:flex-none">Cancelar</button>
+    <button type="submit" [disabled]="!canSave"
+      class="min-h-[46px] flex-1 rounded-xl bg-cafe-green-700 px-[20px] text-sm font-bold text-white hover:bg-cafe-green-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700 focus-visible:ring-offset-2 sm:flex-none">{{ busy ? 'Guardando…' : duplicateMessage ? 'Guardar igual' : 'Guardar compra' }}</button>
+  </div>
+</form>

@@ -8,7 +8,7 @@ describe('Panel de administración', () => {
   function build(section: string | null, showTables = true) {
     const route = { paramMap: of({ get: () => section }) };
     const plans = { showTables, limit: () => undefined };
-    return new AdminPanelComponent(empty(), empty(), {} as any, {} as any, { value: {} } as any, plans as any, {} as any, {} as any, route as any);
+    return new AdminPanelComponent(empty(), empty(), {} as any, {} as any, { value: {} } as any, plans as any, {} as any, {} as any, route as any, {} as any);
   }
 
   it('abre la sección que dice la dirección, y el inicio si no existe', () => {

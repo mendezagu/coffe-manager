@@ -1,3 +1,4 @@
+import { ConfirmService } from 'src/app/components/confirm-dialog/confirm-dialog.component';
 import { Component, EventEmitter, OnInit, Output } from '@angular/core';
 import { CdkDragDrop, moveItemInArray } from '@angular/cdk/drag-drop';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -81,7 +82,7 @@ export class ModifiersComponent implements OnInit {
   // Avisa al panel de administración (para refrescar lo que depende de los modificadores)
   @Output() changed = new EventEmitter<void>();
 
-  constructor(private gestion: GestionService, public settings: SettingsService, private snackBar: MatSnackBar) {}
+  constructor(private gestion: GestionService, public settings: SettingsService, private snackBar: MatSnackBar, private confirmDialog: ConfirmService) {}
 
   ngOnInit() {
     this.load();
@@ -174,14 +175,18 @@ export class ModifiersComponent implements OnInit {
   remove(group: ModifierGroup) {
     const n = group.itemsCount ?? 0;
     const extra = n > 0 ? ` Se quita de ${n} ${n === 1 ? 'plato' : 'platos'} (los pedidos ya hechos no cambian).` : '';
-    if (!window.confirm(`¿Eliminar el modificador "${group.name}"?${extra}`)) return;
-    this.gestion.deleteModifierGroup(group._id).subscribe({
-      next: () => {
-        this.load();
-        this.changed.emit();
-      },
-      error: (err) => this.notify(this.message(err, 'No se pudo eliminar el modificador')),
-    });
+    this.confirmDialog
+      .ask({ title: 'Eliminar modificador', message: `¿Querés eliminar «${group.name}»?${extra}`, confirmText: 'Eliminar', tone: 'danger', icon: 'delete' })
+      .subscribe((ok) => {
+        if (!ok) return;
+        this.gestion.deleteModifierGroup(group._id).subscribe({
+          next: () => {
+            this.load();
+            this.changed.emit();
+          },
+          error: (err) => this.notify(this.message(err, 'No se pudo eliminar el modificador')),
+        });
+      });
   }
 
   drop(event: CdkDragDrop<ModifierGroup[]>) {

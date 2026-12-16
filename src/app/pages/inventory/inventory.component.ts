@@ -4,7 +4,7 @@ import { SettingsService } from 'src/app/services/settings.service';
 import { PlanService } from 'src/app/services/plan.service';
 import { InventoryService, InventorySummary } from 'src/app/services/inventory.service';
 
-type Tab = 'stock' | 'recipes' | 'profit' | 'control';
+type Tab = 'stock' | 'recipes' | 'profit' | 'count' | 'history';
 
 @Component({
   selector: 'app-inventory',
@@ -15,11 +15,14 @@ export class InventoryComponent implements OnInit {
     { key: 'stock', label: 'Stock', icon: 'inventory_2' },
     { key: 'recipes', label: 'Recetas', icon: 'menu_book' },
     { key: 'profit', label: 'Rentabilidad', icon: 'trending_up' },
-    { key: 'control', label: 'Control', icon: 'checklist' },
+    { key: 'count', label: 'Contar stock', icon: 'checklist' },
+    { key: 'history', label: 'Historial', icon: 'history' },
   ];
   tab: Tab = 'stock';
-  // Control reúne el conteo (contar lo que hay) y los movimientos (qué entró y qué salió)
-  control: 'count' | 'movements' = 'count';
+  // Stock se abre directo en "Cargar compra" cuando se llega desde un botón que lo pide
+  startPurchase = false;
+  // Plato cuya receta se acaba de guardar: Rentabilidad lo muestra destacado
+  highlightDishId: string | null = null;
   loaded = false;
 
   // Avance de la puesta en marcha: con qué se cuenta para guiar al usuario y para mostrar solo lo que ya sirve
@@ -79,19 +82,17 @@ export class InventoryComponent implements OnInit {
     });
   }
 
-  // Puesta en marcha completa: hay insumos y todos los platos tienen su receta
+  // Puesta en marcha completa: se cargó algo y hay al menos una receta (ya se puede ver la rentabilidad)
   get setupDone(): boolean {
-    return this.hasItems && this.dishTotal > 0 && this.dishWithRecipe >= this.dishTotal;
+    return this.hasItems && this.hasRecipes;
   }
 
   get showGuide(): boolean {
     return !this.setupDone && !this.guideHidden;
   }
 
-  // Avance de 0 a 100: la mitad son los insumos y la otra mitad, las recetas de todos los platos
   get percent(): number {
-    const recipes = this.dishTotal ? this.dishWithRecipe / this.dishTotal : 0;
-    return Math.round((this.hasItems ? 50 : 0) + 50 * recipes);
+    return (this.hasItems ? 50 : 0) + (this.hasRecipes ? 50 : 0);
   }
 
   hideGuide(): void {
@@ -111,22 +112,16 @@ export class InventoryComponent implements OnInit {
     }
   }
 
-  // Stock y Recetas siempre; Control cuando hay insumos y Rentabilidad cuando hay una receta
+  // Los tres del recorrido siempre a la vista; contar y el historial aparecen cuando hay insumos
   get visibleTabs() {
-    return this.tabs.filter((t) => t.key === 'stock' || t.key === 'recipes' || (t.key === 'profit' && this.hasRecipes) || (t.key === 'control' && this.hasItems));
+    return this.tabs.filter((t) => (t.key !== 'count' && t.key !== 'history') || this.hasItems);
   }
 
-  // Pasos de la guía; el primero pendiente es el "próximo"
+  // Los dos pasos; el primero pendiente es el "próximo". Después de eso, Rentabilidad se calcula sola.
   get steps(): { done: boolean; title: string; hint: string; cta: string; tab: Tab }[] {
     return [
-      { done: this.hasItems, title: 'Cargá tus insumos', hint: 'Lo que se gasta al vender: café, leche, vasos o una gaseosa.', cta: 'Cargar insumos', tab: 'stock' },
-      {
-        done: this.dishTotal > 0 && this.dishWithRecipe >= this.dishTotal,
-        title: 'Armá la receta de tus platos',
-        hint: this.dishTotal ? `${this.dishWithRecipe} de ${this.dishTotal} platos con receta. Con la receta, el stock se descuenta solo en cada venta.` : 'Qué gasta cada plato, para que el stock se descuente solo en cada venta.',
-        cta: this.dishWithRecipe ? 'Seguir con las recetas' : 'Armar una receta',
-        tab: 'recipes',
-      },
+      { done: this.hasItems, title: 'Cargá una compra', hint: 'Qué compraste, cuánto y a qué precio. Los insumos se crean solos.', cta: 'Cargar compra', tab: 'stock' },
+      { done: this.hasRecipes, title: 'Creá la receta de un plato', hint: 'Qué lleva el plato. Al guardarla te mostramos cuánto te deja.', cta: 'Crear receta', tab: 'recipes' },
     ];
   }
 
@@ -140,6 +135,30 @@ export class InventoryComponent implements OnInit {
 
 
   go(tab: Tab) {
+    this.startPurchase = tab === 'stock';
+    this.highlightDishId = null;
     this.tab = tab;
+  }
+
+  openTab(tab: Tab) {
+    this.startPurchase = false;
+    this.highlightDishId = null;
+    this.tab = tab;
+  }
+
+  // Terminó el paso 1: si todavía no hay ninguna receta, se pasa derecho al paso 2
+  onPurchased() {
+    this.startPurchase = false;
+    this.hasItems = true;
+    if (!this.hasRecipes) this.tab = 'recipes';
+    this.refreshSetup();
+  }
+
+  // Terminó el paso 2: se muestra lo que deja ese plato
+  onRecipeSaved(menuItemId: string) {
+    this.hasRecipes = true;
+    this.highlightDishId = menuItemId;
+    this.tab = 'profit';
+    this.refreshSetup();
   }
 }

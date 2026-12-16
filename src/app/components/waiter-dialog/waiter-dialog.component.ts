@@ -1,3 +1,4 @@
+import { ConfirmService } from 'src/app/components/confirm-dialog/confirm-dialog.component';
 import { Component, Inject, OnInit } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { GestionService, Waiter } from 'src/app/services/gestionService';
@@ -14,7 +15,8 @@ export class WaiterDialogComponent implements OnInit {
   constructor(
     public dialogRef: MatDialogRef<WaiterDialogComponent>,
     @Inject(MAT_DIALOG_DATA) public data: any,
-    private gestionService: GestionService
+    private gestionService: GestionService,
+    private confirmDialog: ConfirmService,
   ) {}
 
   ngOnInit(): void {
@@ -41,7 +43,7 @@ export class WaiterDialogComponent implements OnInit {
       this.dialogRef.close({ waiterId: selectedWaiter._id, waiterName: selectedWaiter.name });
     } else {
       console.error('Mozo no seleccionado');
-      alert('Por favor selecciona un mozo válido.');
+      this.confirmDialog.notice('Por favor selecciona un mozo válido.');
     }
   }
 }

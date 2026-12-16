@@ -1,25 +1,51 @@
 <div>
-  <p class="text-sm text-sage-600 mt-0 mb-4">
-    Cuánto te cuesta preparar cada plato (según su receta y el costo de los insumos) y cuánto te queda de ganancia. Se calcula con los costos de hoy.
-  </p>
-
   <p *ngIf="loading" class="text-sage-600 text-sm">Cargando…</p>
 
-  <div *ngIf="!loading && rows.length === 0" class="p-8 text-center bg-white rounded-2xl shadow-soft">
-    <p class="font-bold text-sage-800 m-0">Todavía no hay platos con receta</p>
-    <p class="text-sm text-sage-500 mt-1 mb-0">Armá la receta de tus platos en la pestaña <strong>Recetas</strong> y cargá el costo de cada insumo en <strong>Stock</strong>. Acá vas a ver cuáles te dejan más ganancia.</p>
+  <div *ngIf="!loading && rows.length === 0" class="rounded-2xl bg-white p-8 text-center shadow-soft">
+    <p class="m-0 font-bold text-sage-800">Todavía no hay ningún plato con receta</p>
+    <p class="m-0 mb-4 mt-1 text-sm text-sage-600">Creá la receta de un plato y acá vas a ver cuánto te cuesta y cuánto ganás con cada venta.</p>
+    <button type="button" (click)="recipes.emit()" class="min-h-[44px] rounded-xl bg-cafe-green-700 px-5 text-sm font-bold text-white hover:bg-cafe-green-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700 focus-visible:ring-offset-2">Crear receta</button>
   </div>
 
-  <ng-container *ngIf="rows.length">
-    <div class="flex flex-wrap items-center gap-4 mb-4">
-      <div class="min-w-[200px] rounded-2xl bg-white p-[16px] shadow-soft sm:p-[20px]">
+  <!-- El plato recién guardado, en grande -->
+  <section *ngIf="!loading && highlighted as d" id="profit-detail" class="mb-4 rounded-2xl bg-white p-[20px] shadow-soft" role="status">
+    <div role="heading" aria-level="2" class="m-0 font-jakarta text-lg font-bold text-sage-900">{{ d.name }}</div>
+    <ng-container *ngIf="missing(d) as names; else complete">
+      <p class="m-0 mt-2 text-sm text-sage-700">Para saber cuánto te deja, falta el precio de compra de <strong>{{ names }}</strong>.</p>
+      <button type="button" (click)="purchase.emit()" class="mt-3 min-h-[44px] rounded-xl bg-cafe-green-700 px-5 text-sm font-bold text-white hover:bg-cafe-green-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700 focus-visible:ring-offset-2">Cargar compra</button>
+    </ng-container>
+    <ng-template #complete>
+      <dl class="m-0 mt-3 grid grid-cols-2 gap-[10px] sm:grid-cols-4">
+        <div class="rounded-xl bg-sage-50 p-[12px]">
+          <dt class="text-xs font-medium text-sage-600">Lo vendés a</dt>
+          <dd class="m-0 mt-1 text-xl font-bold tabular-nums text-sage-900">{{ d.price | money }}</dd>
+        </div>
+        <div class="rounded-xl bg-sage-50 p-[12px]">
+          <dt class="text-xs font-medium text-sage-600">Te cuesta</dt>
+          <dd class="m-0 mt-1 text-xl font-bold tabular-nums text-sage-900">{{ d.cost | money }}</dd>
+        </div>
+        <div class="rounded-xl p-[12px]" [ngClass]="(d.margin ?? 0) < 0 ? 'bg-cafe-red-50' : 'bg-cafe-green-50'">
+          <dt class="text-xs font-medium text-sage-600">{{ (d.margin ?? 0) < 0 ? 'Perdés' : 'Ganás' }} por venta</dt>
+          <dd class="m-0 mt-1 text-xl font-bold tabular-nums" [ngClass]="(d.margin ?? 0) < 0 ? 'text-cafe-red-700' : 'text-cafe-green-700'">{{ d.margin | money }}</dd>
+        </div>
+        <div class="rounded-xl bg-sage-50 p-[12px]">
+          <dt class="text-xs font-medium text-sage-600">Margen</dt>
+          <dd class="m-0 mt-1 text-xl font-bold tabular-nums text-sage-900">{{ d.marginPct === null ? '–' : (d.marginPct / 100 | percent:'1.0-0') }}</dd>
+        </div>
+      </dl>
+    </ng-template>
+    <button type="button" (click)="recipes.emit()" class="mt-3 min-h-[44px] rounded-xl border border-sage-300 bg-white px-4 text-sm font-semibold text-sage-800 hover:bg-sage-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700">Crear otra receta</button>
+  </section>
+
+  <ng-container *ngIf="!loading && rows.length">
+    <div class="mb-4 flex flex-wrap items-center gap-4">
+      <div *ngIf="averageMargin !== null" class="min-w-[200px] rounded-2xl bg-white p-[16px] shadow-soft">
         <p class="m-0 text-sm font-medium text-sage-600">Margen promedio</p>
-        <p class="m-0 mt-[2px] whitespace-nowrap font-inter text-[28px] font-bold leading-tight tabular-nums text-sage-900">{{ (averageMargin ?? 0) / 100 | percent:'1.0-0' }}</p>
-        <p class="m-0 mt-[2px] text-sm text-sage-600">de {{ rows.length }} {{ rows.length === 1 ? 'plato con receta' : 'platos con receta' }}</p>
+        <p class="m-0 mt-[2px] whitespace-nowrap font-inter text-[28px] font-bold leading-tight tabular-nums text-sage-900">{{ averageMargin! / 100 | percent:'1.0-0' }}</p>
       </div>
-      <label class="flex items-center gap-2 text-sm text-sage-700 ml-auto">
+      <label class="ml-auto flex items-center gap-2 text-sm text-sage-700">
         Ordenar por
-        <select [(ngModel)]="sortBy" class="px-3 py-2 rounded-xl border border-sage-300 text-sm bg-white">
+        <select [(ngModel)]="sortBy" class="rounded-xl border border-sage-300 bg-white px-3 py-2 text-sm">
           <option value="marginPct">Mayor margen (%)</option>
           <option value="margin">Mayor ganancia ($)</option>
           <option value="name">Nombre</option>
@@ -27,10 +53,10 @@
       </label>
     </div>
 
-    <div class="bg-white rounded-2xl shadow-soft overflow-x-auto">
+    <div class="overflow-x-auto rounded-2xl bg-white shadow-soft">
       <table class="w-full text-sm">
         <thead>
-          <tr class="text-left text-xs text-sage-500 border-b border-sage-100">
+          <tr class="border-b border-sage-100 text-left text-xs text-sage-500">
             <th class="px-4 py-3">Plato</th>
             <th class="px-4 py-3 text-right">Precio</th>
             <th class="px-4 py-3 text-right">Costo</th>
@@ -39,22 +65,27 @@
           </tr>
         </thead>
         <tbody class="divide-y divide-sage-100">
-          <tr *ngFor="let r of rows">
-            <td class="px-4 py-2.5 font-bold text-sage-900">{{ r.name }}<span *ngIf="r.isPromo" class="ml-2 px-2 py-0.5 rounded-full bg-cafe-red-700 text-white text-xs font-bold align-middle">Promo</span></td>
+          <tr *ngFor="let r of rows" (click)="select(r)" class="cursor-pointer transition-colors" [ngClass]="r.menuItemId === highlightId ? 'bg-cafe-green-50' : 'hover:bg-sage-50'">
+            <td class="px-4 py-[2px]"><button type="button" [attr.aria-pressed]="r.menuItemId === highlightId" [attr.aria-label]="'Ver rentabilidad de ' + r.name" class="min-h-[44px] w-full rounded-lg text-left font-bold text-sage-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700">{{ r.name }}<span *ngIf="r.isPromo" class="ml-2 rounded-full bg-cafe-red-700 px-2 py-0.5 align-middle text-xs font-bold text-white">Promo</span></button></td>
             <td class="px-4 py-2.5 text-right">{{ r.price | money }}</td>
-            <td class="px-4 py-2.5 text-right text-sage-600">{{ r.cost | money }}</td>
-            <td class="px-4 py-2.5 text-right font-bold" [ngClass]="(r.margin ?? 0) < 0 ? 'text-cafe-red-700' : 'text-sage-900'">{{ r.margin | money }}</td>
-            <td class="px-4 py-2.5 text-right">
-              <span class="px-2.5 py-0.5 rounded-full text-xs font-bold"
-                [ngClass]="(r.marginPct ?? 0) < lowMargin ? 'bg-cafe-red-50 text-cafe-red-700' : 'bg-cafe-green-50 text-cafe-green-700'">{{ r.marginPct === null ? '–' : (r.marginPct / 100 | percent:'1.0-0') }}</span>
-            </td>
+            <ng-container *ngIf="missing(r) as names; else numbers">
+              <td colspan="3" class="px-4 py-2.5 text-right text-xs font-medium text-cafe-amber-800">Falta el precio de compra de {{ names }}</td>
+            </ng-container>
+            <ng-template #numbers>
+              <td class="px-4 py-2.5 text-right text-sage-600">{{ r.cost | money }}</td>
+              <td class="px-4 py-2.5 text-right font-bold" [ngClass]="(r.margin ?? 0) < 0 ? 'text-cafe-red-700' : 'text-sage-900'">{{ r.margin | money }}</td>
+              <td class="px-4 py-2.5 text-right">
+                <span class="rounded-full px-2.5 py-0.5 text-xs font-bold"
+                  [ngClass]="(r.marginPct ?? 0) < lowMargin ? 'bg-cafe-red-50 text-cafe-red-700' : 'bg-cafe-green-50 text-cafe-green-700'">{{ r.marginPct === null ? '–' : (r.marginPct / 100 | percent:'1.0-0') }}</span>
+              </td>
+            </ng-template>
           </tr>
         </tbody>
       </table>
     </div>
 
     <p class="mt-3 text-xs text-sage-500">
-      En rojo: platos donde el costo se come más del {{ 100 - lowMargin }} % del precio.
+      Se calcula con los costos de hoy. En rojo: platos donde el costo se come más del {{ 100 - lowMargin }} % del precio.
       <ng-container *ngIf="withoutRecipe > 0"> {{ withoutRecipe }} {{ withoutRecipe === 1 ? 'plato no tiene' : 'platos no tienen' }} receta y no aparecen acá.</ng-container>
     </p>
   </ng-container>

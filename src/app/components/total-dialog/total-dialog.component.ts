@@ -1,3 +1,4 @@
+import { ConfirmService } from 'src/app/components/confirm-dialog/confirm-dialog.component';
 import { Component, Inject, OnInit } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { GestionService, MenuItem } from 'src/app/services/gestionService';
@@ -59,7 +60,8 @@ export class TotalDialogComponent implements OnInit {
     private userService: UserService,
     private cash: CashService,
     private tickets: TicketService,
-    private hotels: HotelsService
+    private hotels: HotelsService,
+    private confirmDialog: ConfirmService,
   ) {
     // El administrador aplica descuentos; el cajero solo si el negocio lo habilitó (el servidor también lo exige)
     const role = this.userService.currentRole();
@@ -367,7 +369,7 @@ export class TotalDialogComponent implements OnInit {
         error: (error) => {
           console.error('Error al cobrar la mesa:', error);
           const msg = error?.error?.message;
-          alert(
+          this.confirmDialog.notice(
             (Array.isArray(msg) ? msg.join('. ') : msg) ||
               'No se pudo cobrar la mesa. Revisá la conexión e intentá de nuevo: no se registró ningún cobro.'
           );

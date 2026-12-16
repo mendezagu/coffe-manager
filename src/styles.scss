@@ -364,6 +364,11 @@ html.dark .mat-mdc-menu-item {
   color: #dde1e8;
 }
 
+// Material les pone su propio color (oscuro) a los iconos de los menús: que sigan al del texto
+html.dark .mat-mdc-menu-panel .mat-mdc-menu-item .mat-icon {
+  color: currentColor;
+}
+
 html.dark .mat-mdc-option:hover:not(.mdc-list-item--disabled),
 html.dark .mat-mdc-menu-item:hover:not([disabled]) {
   background-color: #272833 !important;
@@ -726,6 +731,18 @@ html.dark .sw__in:checked + .sw__ui { background: #2ed0ab; }
 .floor .mt.absolute .mt-head { flex-wrap: nowrap; }
 .floor .mt.absolute .mt-head > span:last-child { min-width: 0; flex: 1; }
 .floor .mt-sub { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--floor-muted); }
+/* Grilla: el estado siempre al lado del dibujo de la mesa; el tiempo o los platos listos van debajo, a todo el ancho */
+.floor .mt:not(.absolute) { container-type: inline-size; }
+.floor .mt:not(.absolute) .mt-head { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 6px; row-gap: 6px; align-items: start; }
+.floor .mt:not(.absolute) .mt-head > span:last-child { display: contents; }
+.floor .mt:not(.absolute) .mt-head .mt-icon { width: 64px; height: 54px; }
+.floor .mt:not(.absolute) .mt-head .mt-pill { grid-column: 2; grid-row: 1; justify-self: end; min-width: 0; padding: 3px 7px; font-size: 11px; }
+.floor .mt:not(.absolute) .mt-head .mt-sub { grid-column: 1 / -1; min-width: 0; }
+@container (max-width: 145px) {
+  .floor .mt:not(.absolute) .mt-head { column-gap: 4px; }
+  .floor .mt:not(.absolute) .mt-head .mt-icon { width: 52px; height: 44px; }
+  .floor .mt:not(.absolute) .mt-head .mt-pill { padding: 3px 5px; font-size: 10px; }
+}
 .floor .mt-meta.mat-icon { width: 14px; height: 14px; margin-right: 4px; font-size: 14px; line-height: 14px; vertical-align: -2px; }
 
 .floor .mt-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; margin-top: 8px; min-height: 28px; }
@@ -835,3 +852,22 @@ html.dark .ph-btn { background: #2f3744; border-color: #454e5f; color: #dde1e8; 
 html.dark .ph-btn:hover { background: #38424f; }
 html.dark .ph-btn--primary { background: #2ed0ab; border-color: #2ed0ab; color: #084440; }
 html.dark .ph-btn--danger { background: rgba(192, 81, 63, 0.22); color: #f2b4a8; }
+
+/* Mesa ocupada hace 30 minutos o más: titila en rojo. Solo cambian borde, fondo y halo (nada se mueve),
+   por eso sigue activo con "reducir movimiento". */
+.floor .mt.mt--overdue { animation: mt-overdue 1.4s ease-in-out infinite; }
+html.dark .floor .mt.mt--overdue { animation-name: mt-overdue-dark; }
+@keyframes mt-overdue {
+  0%, 100% { border-color: rgba(220, 38, 38, 0.45); background-color: #ffffff; box-shadow: 0 0 0 0 rgba(220, 38, 38, 0); }
+  50% { border-color: #dc2626; background-color: #fde3df; box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.28); }
+}
+@keyframes mt-overdue-dark {
+  0%, 100% { border-color: rgba(248, 113, 113, 0.4); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0), inset 0 0 0 100px rgba(239, 68, 68, 0); }
+  50% { border-color: #f87171; box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.35), inset 0 0 0 100px rgba(239, 68, 68, 0.14); }
+}
+
+/* Campos armados con una caja (.input-box) y el input o select adentro sin borde (.input-bare):
+   el de adentro no pinta fondo ni contorno propio, y el foco se marca en la caja. */
+html .input-box .input-bare { background-color: transparent !important; outline: none !important; box-shadow: none !important; }
+html .input-box { transition: border-color 0.15s; }
+html .input-box:focus-within { border-color: #2ed0ab !important; }

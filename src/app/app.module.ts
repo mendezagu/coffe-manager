@@ -46,6 +46,10 @@ import { PageHeaderComponent } from './components/page-header/page-header.compon
 import { InventoryComponent } from './pages/inventory/inventory.component';
 import { InventoryStockComponent } from './pages/inventory/inventory-stock.component';
 import { InventoryRecipesComponent } from './pages/inventory/inventory-recipes.component';
+import { InventoryPurchaseComponent } from './pages/inventory/inventory-purchase.component';
+import { MatMenuModule } from '@angular/material/menu';
+import { InventoryBulkEditComponent } from './pages/inventory/inventory-bulk-edit.component';
+import { CategorySelectComponent } from './pages/inventory/category-select.component';
 import { InventoryCountComponent } from './pages/inventory/inventory-count.component';
 import { InventoryMovementsComponent } from './pages/inventory/inventory-movements.component';
 import { InventoryProfitComponent } from './pages/inventory/inventory-profit.component';
@@ -116,6 +120,9 @@ import { ChangePasswordFormComponent } from './components/change-password-form/c
     InventoryStockComponent,
     InventoryRecipesComponent,
     InventoryCountComponent,
+    CategorySelectComponent,
+    InventoryBulkEditComponent,
+    InventoryPurchaseComponent,
     InventoryMovementsComponent,
     InventoryProfitComponent,
     PaymentPanelComponent,
@@ -163,6 +170,7 @@ import { ChangePasswordFormComponent } from './components/change-password-form/c
     ChangePasswordFormComponent,
   ],
   imports: [
+    MatMenuModule,
     BrowserModule,
     AppRoutingModule,
     BrowserAnimationsModule,

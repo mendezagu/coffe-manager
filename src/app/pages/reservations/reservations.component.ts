@@ -1,3 +1,4 @@
+import { ConfirmService } from 'src/app/components/confirm-dialog/confirm-dialog.component';
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Subscription, timer } from 'rxjs';
@@ -55,6 +56,7 @@ export class ReservationsComponent implements OnInit, OnDestroy {
     private gestion: GestionService,
     private snackBar: MatSnackBar,
     public plans: PlanService,
+    private confirmDialog: ConfirmService,
   ) {}
 
   get locked(): boolean {
@@ -141,7 +143,14 @@ export class ReservationsComponent implements OnInit, OnDestroy {
 
   setStatus(r: Reservation, status: Reservation['status'], extra: { tableId?: string | null } = {}) {
     if (this.busy.has(r.id)) return;
-    if (status === 'CANCELLED' && !confirm(`¿Cancelar la reserva de ${r.guestName}?`)) return;
+    if (status !== 'CANCELLED') return this.applyStatus(r, status, extra);
+    this.confirmDialog
+      .ask({ title: 'Cancelar reserva', message: `¿Querés cancelar la reserva de ${r.guestName}?`, confirmText: 'Cancelar reserva', cancelText: 'Volver', tone: 'danger', icon: 'event_busy' })
+      .subscribe((ok) => ok && this.applyStatus(r, status, extra));
+  }
+
+  private applyStatus(r: Reservation, status: Reservation['status'], extra: { tableId?: string | null }) {
+    if (this.busy.has(r.id)) return;
     this.busy.add(r.id);
     this.api.update(r.id, { status, ...extra }).subscribe({
       next: () => {
@@ -263,8 +272,11 @@ export class ReservationsComponent implements OnInit, OnDestroy {
   }
 
   removeWaiting(w: WaitlistItem) {
-    if (!confirm(`¿Sacar a ${w.guestName} de la lista de espera?`)) return;
-    this.api.updateWaitlist(w.id, 'CANCELLED').subscribe({ next: () => this.load(true), error: () => {} });
+    this.confirmDialog
+      .ask({ title: 'Lista de espera', message: `¿Querés sacar a ${w.guestName} de la lista de espera?`, confirmText: 'Sacar', tone: 'danger', icon: 'person_remove' })
+      .subscribe((ok) => {
+        if (ok) this.api.updateWaitlist(w.id, 'CANCELLED').subscribe({ next: () => this.load(true), error: () => {} });
+      });
   }
 
   // ---------- Utilidades ----------

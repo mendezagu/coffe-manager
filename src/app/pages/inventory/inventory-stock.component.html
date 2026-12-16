@@ -1,4 +1,8 @@
-<div>
+<app-inventory-purchase *ngIf="buying" [items]="items" [startWithPaste]="massive" (saved)="purchaseSaved()" (closed)="buying = false"></app-inventory-purchase>
+
+<app-inventory-bulk-edit *ngIf="!buying && editing" [items]="editing" [known]="items" (saved)="bulkEditDone(true)" (closed)="bulkEditDone(false)" (remove)="removeMany($event)"></app-inventory-bulk-edit>
+
+<div *ngIf="!buying && !editing">
   <!-- Barra de herramientas -->
   <div class="flex flex-wrap items-center gap-3 mb-4">
     <input type="search" [(ngModel)]="search" placeholder="Buscar insumo…" aria-label="Buscar insumo"
@@ -7,10 +11,27 @@
       <input type="checkbox" [(ngModel)]="onlyAlerts" class="w-4 h-4 accent-[#2ed0ab]" />
       Solo bajos y agotados <span *ngIf="alertCount" class="px-2 py-0.5 rounded-full bg-cafe-red-50 text-cafe-red-700 text-xs font-bold">{{ alertCount }}</span>
     </label>
-    <button type="button" (click)="toggleBulk()" [attr.aria-expanded]="bulk"
-      class="min-h-[44px] rounded-xl border border-sage-300 bg-white px-4 text-sm font-semibold text-sage-800 hover:bg-sage-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700">{{ bulk ? 'Cancelar' : 'Cargar varios' }}</button>
-    <button type="button" (click)="toggleCreating()"
-      class="px-4 py-2.5 bg-cafe-green-700 hover:bg-cafe-green-800 text-white font-semibold text-sm rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700 focus-visible:ring-offset-2">{{ creating ? 'Cancelar' : '+ Nuevo insumo' }}</button>
+    <button type="button" (click)="openPurchase(false)" [disabled]="loading"
+      class="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-cafe-green-700 px-4 text-sm font-semibold text-white hover:bg-cafe-green-800 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700 focus-visible:ring-offset-2">
+      <mat-icon class="!h-5 !w-5 !text-xl" aria-hidden="true">receipt_long</mat-icon> Cargar compra
+    </button>
+    <button type="button" (click)="openPurchase(true)" [disabled]="loading"
+      class="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-sage-300 bg-white px-4 text-sm font-semibold text-sage-800 hover:bg-sage-50 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700">
+      <mat-icon class="!h-5 !w-5 !text-xl" aria-hidden="true">playlist_add</mat-icon> Carga masiva
+    </button>
+    <button *ngIf="items.length && !selecting" type="button" (click)="toggleSelecting()"
+      class="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-sage-300 bg-white px-4 text-sm font-semibold text-sage-800 hover:bg-sage-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700">
+      <mat-icon class="!h-5 !w-5 !text-xl" aria-hidden="true">edit</mat-icon> Editar varios
+    </button>
+  </div>
+
+  <div *ngIf="!loading && categoryChips.length > 1" class="mb-[14px] flex flex-wrap gap-[8px]" role="group" aria-label="Filtrar por categoría">
+    <button type="button" (click)="category = ''" [attr.aria-pressed]="!category"
+      class="min-h-[44px] rounded-full border px-[14px] text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700"
+      [ngClass]="!category ? 'border-cafe-green-700 bg-cafe-green-700 text-white' : 'border-sage-300 bg-white text-sage-800 hover:bg-sage-50'">Todas</button>
+    <button *ngFor="let c of categoryChips" type="button" (click)="category = c.name" [attr.aria-pressed]="category === c.name"
+      class="min-h-[44px] rounded-full border px-[14px] text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700"
+      [ngClass]="category === c.name ? 'border-cafe-green-700 bg-cafe-green-700 text-white' : 'border-sage-300 bg-white text-sage-800 hover:bg-sage-50'">{{ c.name }} <span class="ml-[4px] font-normal tabular-nums">{{ c.count }}</span></button>
   </div>
 
   <!-- Carga de varios: una línea por insumo, con vista previa de lo que se va a crear -->
@@ -51,6 +72,7 @@
         class="min-h-[44px] rounded-xl bg-cafe-green-700 px-[20px] text-sm font-bold text-white hover:bg-cafe-green-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700 focus-visible:ring-offset-2">
         {{ bulkBusy ? 'Creando…' : bulkReady.length === 1 ? 'Crear 1 insumo' : bulkReady.length ? 'Crear ' + bulkReady.length + ' insumos' : 'Crear insumos' }}
       </button>
+      <button type="button" (click)="bulk = false" class="min-h-[44px] rounded-xl border border-sage-300 bg-white px-[16px] text-sm font-semibold text-sage-800 hover:bg-sage-50">Cancelar</button>
       <span class="text-sm text-sage-600">El mínimo y el costo se cargan después, en cada insumo.</span>
     </div>
   </section>
@@ -73,7 +95,7 @@
       <input name="initial" type="number" min="0" step="any" [(ngModel)]="newItem.initial" placeholder="0" class="w-full px-3 py-2.5 rounded-xl border border-sage-300 text-sm" />
     </label>
     <label class="block">
-      <span class="block text-sm font-medium text-sage-700 mb-1.5">Avisar cuando baje de</span>
+      <span class="block text-sm font-medium text-sage-700 mb-1.5">Avisar cuando el stock baje de</span>
       <input name="min" type="number" min="0" step="any" [(ngModel)]="newItem.minStock" placeholder="0" class="w-full px-3 py-2.5 rounded-xl border border-sage-300 text-sm" />
     </label>
     <label class="block lg:col-span-2">
@@ -84,6 +106,7 @@
     <div class="lg:col-span-3">
       <button type="submit" [disabled]="nf.invalid || busy"
         class="px-5 py-2.5 bg-cafe-green-700 hover:bg-cafe-green-800 text-white font-semibold text-sm rounded-xl disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700 focus-visible:ring-offset-2">{{ busy ? 'Creando…' : 'Crear insumo' }}</button>
+      <button type="button" (click)="creating = false" class="ml-2 px-4 py-2.5 rounded-xl border border-sage-300 bg-white text-sm font-semibold text-sage-800 hover:bg-sage-50">Cancelar</button>
       <span class="ml-3 text-xs text-sage-500">El costo sirve para calcular cuánto te cuesta cada plato.</span>
     </div>
   </form>
@@ -92,71 +115,78 @@
 
   <div *ngIf="!loading && items.length === 0 && !creating" class="p-8 text-center bg-white rounded-2xl shadow-soft">
     <p class="font-bold text-sage-800 m-0">Todavía no cargaste ningún insumo</p>
-    <p class="text-sm text-sage-500 mt-1 mb-0">Un insumo es todo lo que se gasta al preparar o vender: café, leche, vasos, una gaseosa. Creá el primero con <strong>+ Nuevo insumo</strong> y después armá las recetas.</p>
+    <p class="text-sm text-sage-500 mt-1 mb-0">Un insumo es todo lo que se gasta al preparar o vender: café, leche, vasos, una gaseosa. Cargalos con <strong>Cargar compra</strong> y después armá las recetas.</p>
   </div>
 
   <p *ngIf="!loading && items.length > 0 && filtered.length === 0" class="text-sm text-sage-600">Ningún insumo coincide con la búsqueda.</p>
 
+  <div *ngIf="selecting" class="sticky top-2 z-10 mb-[10px] flex flex-wrap items-center gap-[8px] rounded-2xl border border-cafe-green-700/40 bg-white p-[10px] shadow-soft">
+    <label class="flex min-h-[44px] cursor-pointer select-none items-center gap-[10px] px-[8px] text-sm font-semibold text-sage-800">
+      <input type="checkbox" [checked]="allSelected" (change)="toggleAll()" class="h-[20px] w-[20px] accent-[#2ed0ab]" />
+      Seleccionar todos
+    </label>
+    <button type="button" (click)="selectLatest()"
+      class="min-h-[44px] rounded-xl border border-sage-300 bg-white px-[14px] text-sm font-semibold text-sage-800 hover:bg-sage-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700">Los últimos que cargué</button>
+    <span class="text-sm text-sage-600" role="status">{{ selected.size === 0 ? 'Ninguno seleccionado' : selected.size === 1 ? '1 seleccionado' : selected.size + ' seleccionados' }}</span>
+    <span class="flex flex-wrap gap-[8px] sm:ml-auto">
+      <button type="button" (click)="toggleSelecting()" class="min-h-[44px] rounded-xl border border-sage-300 bg-white px-[14px] text-sm font-semibold text-sage-700 hover:bg-sage-50">Cancelar</button>
+      <button type="button" (click)="removeSelected()" [disabled]="!selected.size" class="inline-flex min-h-[44px] items-center justify-center gap-[6px] rounded-xl bg-cafe-red-50 px-[14px] text-sm font-bold text-cafe-red-700 hover:bg-cafe-red-100 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-red-700">
+        <mat-icon class="!h-5 !w-5 !text-xl" aria-hidden="true">delete</mat-icon> Eliminar
+      </button>
+      <button type="button" (click)="editSelected()" [disabled]="!selected.size"
+        class="min-h-[44px] rounded-xl bg-cafe-green-700 px-[18px] text-sm font-bold text-white hover:bg-cafe-green-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700 focus-visible:ring-offset-2">Editar</button>
+    </span>
+  </div>
+
   <!-- Lista -->
   <ul class="m-0 p-0 list-none space-y-2">
     <li *ngFor="let i of filtered; trackBy: trackById" class="bg-white rounded-xl shadow-soft overflow-hidden" [class.opacity-60]="!i.active">
-      <div class="p-3 sm:p-4 flex flex-wrap items-center gap-x-4 gap-y-2">
-        <div class="flex-1 min-w-[180px]">
-          <p class="m-0 font-bold text-sage-900">{{ i.name }}
-            <span *ngIf="!i.active" class="ml-1 px-2 py-0.5 rounded-full bg-sage-100 text-sage-600 text-xs font-bold align-middle">Inactivo</span>
+      <div class="flex items-center">
+      <label *ngIf="selecting" class="ml-[6px] grid h-[44px] w-[44px] flex-none cursor-pointer place-items-center">
+        <input type="checkbox" [checked]="selected.has(i._id)" (change)="toggleSelected(i._id)" [attr.aria-label]="'Seleccionar ' + i.name" class="h-[20px] w-[20px] accent-[#2ed0ab]" />
+      </label>
+      <div class="min-w-0 flex-1 grid grid-cols-[minmax(0,1fr)_auto_44px] items-center gap-x-[12px] gap-y-[6px] py-[10px] pl-[16px] pr-[8px] md:grid-cols-[minmax(0,1fr)_110px_minmax(0,300px)_44px]">
+        <div class="min-w-0">
+          <p class="m-0 break-words font-bold text-sage-900">{{ i.name }}
+            <span *ngIf="!i.active" class="ml-1 rounded-full bg-sage-100 px-2 py-0.5 align-middle text-xs font-bold text-sage-600">Inactivo</span>
           </p>
-          <p class="m-0 text-xs text-sage-500">
-            Costo {{ toShownCost(i.costPerUnit, i.unit) | money }} por {{ costUnitLabel(i.unit) }}
-            <span *ngIf="i.usedIn"> · en {{ i.usedIn }} {{ i.usedIn === 1 ? 'receta' : 'recetas' }}</span>
-          </p>
-          <p *ngIf="i.usedIn === 0 && i.active" class="m-0 mt-1 text-xs font-medium text-yellow-800">
-            ⚠ No está en ninguna receta: los pedidos y las ventas no lo descuentan. Vinculalo a un plato en la pestaña Recetas.
-          </p>
+          <p class="m-0 mt-[2px] text-xs text-sage-500">{{ categoryName(i) }} · {{ costText(i) }}</p>
         </div>
 
-        <div class="text-right min-w-[130px]">
-          <p class="m-0 text-lg font-bold" [ngClass]="i.status === 'out' ? 'text-cafe-red-700' : 'text-sage-900'">{{ formatQty(i.onHand, i.unit) }}</p>
-          <p *ngIf="i.committed > 0" class="m-0 text-xs text-sage-500">{{ formatQty(i.committed, i.unit) }} pedidos en mesas</p>
-          <p *ngIf="i.minStock > 0" class="m-0 text-xs text-sage-400">mínimo {{ formatQty(i.minStock, i.unit) }}</p>
+        <p class="m-0 text-right text-lg font-bold tabular-nums" [ngClass]="i.status === 'out' ? 'text-cafe-red-700' : 'text-sage-900'">{{ formatQty(i.onHand, i.unit) }}</p>
+
+        <div *ngIf="reach.get(i._id) as r" class="col-span-3 row-start-2 flex min-w-0 flex-wrap items-center gap-[10px] md:col-span-1 md:col-start-3 md:row-start-1 md:pl-[10px]">
+          <span class="h-[10px] w-[10px] flex-none" aria-hidden="true"
+            [ngClass]="{
+              'rounded-full bg-cafe-green-700': r.tone === 'ok',
+              'rotate-45 rounded-[2px] bg-cafe-amber-700': r.tone === 'low',
+              'rounded-[2px] bg-cafe-red-700': r.tone === 'out',
+              'rounded-full border-2 border-sage-400': r.tone === 'none'
+            }"></span>
+          <span class="min-w-0 flex-1">
+            <span class="block text-sm font-semibold"
+              [ngClass]="r.tone === 'low' ? 'text-cafe-amber-800' : r.tone === 'out' ? 'text-cafe-red-700' : r.tone === 'none' ? 'text-sage-600' : 'text-sage-800'">{{ r.title }}</span>
+            <span *ngIf="r.detail" class="block text-xs text-sage-500">{{ r.detail }}</span>
+          </span>
+          <button *ngIf="r.tone === 'none' && i.active" type="button" (click)="createRecipe.emit()"
+            class="min-h-[44px] flex-none rounded-xl border border-cafe-green-700/40 px-[14px] text-sm font-bold text-cafe-green-700 hover:bg-cafe-green-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700">Crear receta</button>
         </div>
 
-        <span class="px-2.5 py-1 rounded-full text-xs font-bold min-w-[84px] text-center"
-          [ngClass]="i.status === 'ok' ? 'bg-cafe-green-50 text-cafe-green-700' : i.status === 'low' ? 'bg-yellow-100 text-yellow-800' : 'bg-cafe-red-50 text-cafe-red-700'">{{ statusLabels[i.status] }}</span>
-
-        <div class="flex flex-wrap gap-1.5">
-          <button type="button" (click)="open(i, 'purchase')" class="px-3 py-1.5 text-xs font-semibold rounded-xl bg-cafe-green-700 hover:bg-cafe-green-800 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700 focus-visible:ring-offset-2">+ Entrada</button>
-          <button type="button" (click)="open(i, 'waste')" class="px-3 py-1.5 text-xs font-medium rounded-xl border border-sage-300 text-sage-700 hover:bg-sage-50">Merma</button>
-          <button type="button" (click)="open(i, 'adjust')" class="px-3 py-1.5 text-xs font-medium rounded-xl border border-sage-300 text-sage-700 hover:bg-sage-50">Ajustar</button>
-          <button type="button" (click)="open(i, 'edit')" aria-label="Editar insumo" class="inline-flex h-11 w-11 flex-none items-center justify-center rounded-xl border border-sage-200 bg-white text-sage-700 transition-colors hover:bg-sage-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700">
-            <mat-icon class="!w-4 !h-4 !text-base">edit</mat-icon>
-          </button>
-          <button type="button" (click)="remove(i)" aria-label="Eliminar insumo" class="inline-flex h-11 w-11 flex-none items-center justify-center rounded-xl bg-cafe-red-50 text-cafe-red-700 transition-colors hover:bg-cafe-red-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700">
-            <mat-icon class="!w-4 !h-4 !text-base">delete</mat-icon>
-          </button>
-        </div>
+        <button type="button" [matMenuTriggerFor]="rowMenu" [attr.aria-label]="'Acciones de ' + i.name"
+          class="col-start-3 row-start-1 grid h-[44px] w-[44px] place-items-center rounded-xl text-sage-600 hover:bg-sage-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700 md:col-start-4">
+          <mat-icon aria-hidden="true">more_horiz</mat-icon>
+        </button>
+        <mat-menu #rowMenu="matMenu" xPosition="before">
+          <button mat-menu-item type="button" (click)="open(i, 'waste')"><mat-icon aria-hidden="true">delete_sweep</mat-icon>Se rompió o se venció</button>
+          <button mat-menu-item type="button" (click)="open(i, 'adjust')"><mat-icon aria-hidden="true">exposure</mat-icon>Corregir cantidad</button>
+          <button mat-menu-item type="button" (click)="open(i, 'edit')"><mat-icon aria-hidden="true">edit</mat-icon>Editar</button>
+          <button mat-menu-item type="button" (click)="remove(i)"><mat-icon aria-hidden="true" class="!text-cafe-red-700">close</mat-icon><span class="text-cafe-red-700">Eliminar</span></button>
+        </mat-menu>
+      </div>
       </div>
 
       <!-- Panel de la fila -->
       <form *ngIf="panel?.id === i._id" (ngSubmit)="submit(i)" class="px-4 pb-4 pt-3 bg-sage-50/70 border-t border-sage-100 flex flex-wrap items-end gap-3">
-
-        <ng-container *ngIf="isOpen(i, 'purchase')">
-          <label class="block">
-            <span class="block text-sm font-medium text-sage-700 mb-1">Cantidad que entra ({{ unitShort(i.unit) }})</span>
-            <input name="q" type="number" min="0" step="any" required [(ngModel)]="form.quantity" class="w-36 px-3 py-2 rounded-xl border border-sage-300 text-sm bg-white" />
-          </label>
-          <label class="block">
-            <span class="block text-sm font-medium text-sage-700 mb-1">Costo por {{ costUnitLabel(i.unit) }} <span class="font-normal">(opcional)</span></span>
-            <input name="c" type="number" min="0" step="any" [(ngModel)]="form.cost" class="w-36 px-3 py-2 rounded-xl border border-sage-300 text-sm bg-white" />
-          </label>
-          <label class="block">
-            <span class="block text-sm font-medium text-sage-700 mb-1">Proveedor <span class="font-normal">(opcional)</span></span>
-            <input name="s" [(ngModel)]="form.supplier" maxlength="80" class="w-44 px-3 py-2 rounded-xl border border-sage-300 text-sm bg-white" />
-          </label>
-          <label class="block flex-1 min-w-[160px]">
-            <span class="block text-sm font-medium text-sage-700 mb-1">Nota <span class="font-normal">(opcional)</span></span>
-            <input name="n" [(ngModel)]="form.note" maxlength="200" placeholder="Ej: factura 123" class="w-full px-3 py-2 rounded-xl border border-sage-300 text-sm bg-white" />
-          </label>
-        </ng-container>
 
         <ng-container *ngIf="isOpen(i, 'waste')">
           <label class="block">
@@ -185,18 +215,45 @@
             <span class="block text-sm font-medium text-sage-700 mb-1">Nombre</span>
             <input name="name" required [(ngModel)]="form.name" maxlength="60" class="w-full px-3 py-2 rounded-xl border border-sage-300 text-sm bg-white" />
           </label>
+          <div class="w-[210px]">
+            <span class="block text-sm font-medium text-sage-700 mb-1" aria-hidden="true">Categoría</span>
+            <app-category-select [value]="form.category ?? (categoryName(i) === noCategory ? '' : categoryName(i))" [known]="items" [label]="'Categoría de ' + i.name" (valueChange)="form.category = $event"></app-category-select>
+          </div>
           <label class="block">
-            <span class="block text-sm font-medium text-sage-700 mb-1">Avisar cuando baje de ({{ unitShort(i.unit) }})</span>
+            <span class="block text-sm font-medium text-sage-700 mb-1">Avisar cuando el stock baje de ({{ unitShort(i.unit) }})</span>
             <input name="min" type="number" min="0" step="any" [(ngModel)]="form.minStock" class="w-40 px-3 py-2 rounded-xl border border-sage-300 text-sm bg-white" />
           </label>
           <label class="block">
             <span class="block text-sm font-medium text-sage-700 mb-1">Costo por {{ costUnitLabel(i.unit) }}</span>
-            <input #costInput type="number" min="0" step="any" [value]="toShownCost(i.costPerUnit, i.unit)" (change)="saveCost(i, costInput.valueAsNumber)"
+            <input name="cost" type="number" min="0" step="any" [(ngModel)]="form.costShown" placeholder="sin precio"
               class="w-36 px-3 py-2 rounded-xl border border-sage-300 text-sm bg-white" />
           </label>
           <label class="flex items-center gap-2 text-sm text-sage-700 cursor-pointer select-none pb-2">
             <input name="active" type="checkbox" [(ngModel)]="form.active" class="w-4 h-4 accent-[#2ed0ab]" /> Activo
           </label>
+          <fieldset class="m-0 flex w-full flex-wrap items-end gap-3 border-0 border-t border-sage-200 p-0 pt-[12px]">
+            <legend class="p-0 pr-[8px] text-sm font-bold text-sage-900">¿Llegó mercadería? <span class="font-normal text-sage-600">(opcional)</span></legend>
+            <div>
+              <span class="block text-sm font-medium text-sage-700 mb-1" aria-hidden="true">¿Cuánto llegó?</span>
+              <span class="input-box flex w-[190px] items-center overflow-hidden rounded-xl border border-sage-300 bg-white">
+                <input name="arrived" type="number" min="0" step="any" inputmode="decimal" placeholder="0" [(ngModel)]="form.arrived" aria-label="Cuánto llegó"
+                  class="input-bare h-[42px] w-full min-w-0 flex-1 border-0 bg-transparent px-[12px] text-sm" />
+                <select name="arrivedUnit" [(ngModel)]="form.arrivedUnit" aria-label="Unidad"
+                  class="input-bare h-[42px] w-[60px] flex-none border-0 border-l border-sage-200 bg-white px-[4px] text-sm text-sage-700">
+                  <option *ngFor="let u of unitsFor(i)" [value]="u.value">{{ unitShort(u.value) }}</option>
+                </select>
+              </span>
+            </div>
+            <label class="block">
+              <span class="block text-sm font-medium text-sage-700 mb-1">¿Cuánto pagaste?</span>
+              <span class="input-box flex w-[190px] items-center gap-[6px] overflow-hidden rounded-xl border border-sage-300 bg-white px-[12px]">
+                <span class="text-sm text-sage-500" aria-hidden="true">$</span>
+                <input name="paid" inputmode="decimal" autocomplete="off" placeholder="opcional" [(ngModel)]="form.paid"
+                  class="input-bare h-[42px] w-full min-w-0 flex-1 border-0 bg-transparent p-0 text-sm" />
+              </span>
+            </label>
+            <p *ngIf="arrivedPreview(i) as preview" class="m-0 flex min-h-[44px] items-center text-sm font-semibold text-sage-800" role="status">{{ preview }}</p>
+          </fieldset>
         </ng-container>
 
         <div class="flex gap-2 pb-0.5">

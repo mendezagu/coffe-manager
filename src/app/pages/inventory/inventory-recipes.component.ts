@@ -1,7 +1,8 @@
 import { Component, EventEmitter, OnInit, Output } from '@angular/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { Category, GestionService } from 'src/app/services/gestionService';
 import { DishRecipe, InventoryService, OptionRecipe, StockItem, errorText } from 'src/app/services/inventory.service';
-import { convertQty, nameTokens, namesSimilar, normalizeName, parseStockLines, unitHint, unitShort } from 'src/app/utils/stock';
+import { convertQty, formatQty, nameTokens, namesSimilar, normalizeName, parseStockLines, unitHint, unitShort } from 'src/app/utils/stock';
 
 interface Row {
   stockItemId: string;
@@ -33,6 +34,8 @@ const normalize = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').repl
 export class InventoryRecipesComponent implements OnInit {
   // Avisa a Inventario cuando cambian las recetas (para actualizar la guía de arranque)
   @Output() changed = new EventEmitter<void>();
+  // Se guardó la receta de un plato: Inventario muestra su rentabilidad
+  @Output() recipeSaved = new EventEmitter<string>();
 
   mode: 'dishes' | 'options' = 'dishes';
   loading = true;
@@ -44,6 +47,30 @@ export class InventoryRecipesComponent implements OnInit {
 
   search = '';
   filter: 'all' | 'with' | 'without' = 'all';
+  // Categoría elegida: 'all', 'none' (platos sin categoría) o el id de una
+  category = 'all';
+  categories: Category[] = [];
+
+  // Solo las categorías que tienen algún plato; sin categorías cargadas no se muestra el filtro
+  get categoryChips(): { id: string; name: string; count: number }[] {
+    const known = new Set(this.categories.map((c) => c._id));
+    const chips = [...this.categories]
+      .sort((a, b) => a.position - b.position)
+      .map((c) => ({ id: c._id, name: c.name, count: this.dishes.filter((d) => d.categoryId === c._id).length }))
+      .filter((c) => c.count > 0);
+    if (!chips.length) return [];
+    const none = this.dishes.filter((d) => !d.categoryId || !known.has(d.categoryId)).length;
+    if (none) chips.push({ id: 'none', name: 'Sin categoría', count: none });
+    return [{ id: 'all', name: 'Todas', count: this.dishes.length }, ...chips];
+  }
+
+  trackChip = (_: number, c: { id: string }) => c.id;
+
+  private inCategory(d: DishRecipe): boolean {
+    if (this.category === 'all') return true;
+    if (this.category === 'none') return !d.categoryId || !this.categories.some((c) => c._id === d.categoryId);
+    return d.categoryId === this.category;
+  }
 
   // Plato o extra que se está editando
   dishId: string | null = null;
@@ -51,6 +78,80 @@ export class InventoryRecipesComponent implements OnInit {
   rows: Row[] = [];
 
   unitShort = unitShort;
+  formatQty = formatQty;
+
+  // ---- buscador de insumos del editor de platos ----
+  pickerQuery = '';
+  pickerOpen = false;
+  showSimple = false;
+  // Nombre del insumo que se está creando: mientras tanto se muestra Cargar compra, y la receta queda como estaba
+  buyingName: string | null = null;
+
+  get pickerResults(): StockItem[] {
+    const q = normalizeName(this.pickerQuery);
+    const used = new Set(this.rows.map((r) => r.stockItemId));
+    return this.items.filter((i) => !used.has(i._id) && (!q || normalizeName(i.name).includes(q))).slice(0, 8);
+  }
+
+  // Se ofrece crear el insumo cuando lo escrito no es el nombre de ninguno
+  get canCreateFromPicker(): boolean {
+    const q = normalizeName(this.pickerQuery);
+    return !!q && !this.items.some((i) => normalizeName(i.name) === q);
+  }
+
+  openPicker() {
+    this.pickerOpen = true;
+    setTimeout(() => document.getElementById('recipe-picker')?.focus());
+  }
+
+  closePicker() {
+    this.pickerOpen = false;
+    this.pickerQuery = '';
+  }
+
+  addIngredient(it: StockItem, event?: Event) {
+    event?.preventDefault();
+    if (this.rows.some((r) => r.stockItemId === it._id)) return;
+    this.rows.push({ stockItemId: it._id, quantity: null, unit: this.defaultUnit(it.unit) });
+    this.closePicker();
+    const index = this.rows.length - 1;
+    setTimeout(() => document.getElementById('recipe-qty-' + index)?.focus());
+  }
+
+  pickFirst(event: Event) {
+    event.preventDefault();
+    const first = this.pickerResults[0];
+    if (first && this.pickerQuery.trim()) this.addIngredient(first);
+  }
+
+  createFromPicker() {
+    const name = this.pickerQuery.trim();
+    if (!name) return;
+    this.buyingName = name;
+    window.scrollTo({ top: 0 });
+  }
+
+  // Se guardó la compra: se vuelve a la receta con el insumo nuevo ya agregado
+  purchasedFromPicker() {
+    const wanted = normalizeName(this.buyingName ?? '');
+    const before = new Set(this.items.map((i) => i._id));
+    this.buyingName = null;
+    this.closePicker();
+    this.inventory.items().subscribe({
+      next: (all) => {
+        this.items = all.filter((x) => x.active);
+        const fresh = this.items.filter((i) => !before.has(i._id));
+        const created = this.items.find((i) => normalizeName(i.name) === wanted) ?? (fresh.length === 1 ? fresh[0] : undefined);
+        if (created && this.dishId && this.recipeMode === 'rows') this.addIngredient(created);
+        this.changed.emit();
+      },
+      error: (err) => this.notify(errorText(err, 'La compra se guardó, pero no se pudo actualizar la lista')),
+    });
+  }
+
+  rowCost(r: Row): number {
+    return this.inItemUnit(r) * (this.item(r.stockItemId)?.costPerUnit ?? 0);
+  }
 
   // Para vincular un producto que se vende tal cual con un insumo que ya existe
   simpleItemId = '';
@@ -152,8 +253,8 @@ export class InventoryRecipesComponent implements OnInit {
     this.inventory.setRecipe(d.menuItemId, ingredients).subscribe({
       next: () => {
         this.busy = false;
-        this.load();
         this.notify('Receta guardada');
+        this.recipeSaved.emit(d.menuItemId);
       },
       error: (err) => this.fail(err, 'No se pudo guardar la receta'),
     });
@@ -169,10 +270,12 @@ export class InventoryRecipesComponent implements OnInit {
     return this.recipeMode === 'text' ? !this.recipeText.trim() : this.rows.length === 0;
   }
 
-  constructor(private inventory: InventoryService, private snackBar: MatSnackBar) {}
+  constructor(private inventory: InventoryService, private gestion: GestionService, private snackBar: MatSnackBar) {}
 
   ngOnInit() {
     this.load();
+    // Si no llegan, la lista funciona igual, solo que sin el filtro por categoría
+    this.gestion.getCategories().subscribe({ next: (c) => (this.categories = c), error: () => {} });
   }
 
   load() {
@@ -206,6 +309,7 @@ export class InventoryRecipesComponent implements OnInit {
     return this.dishes.filter(
       (d) =>
         (!q || normalize(d.name).includes(q)) &&
+        this.inCategory(d) &&
         (this.filter === 'all' || (this.filter === 'with' ? d.ingredients.length > 0 : d.ingredients.length === 0)),
     );
   }
@@ -221,8 +325,9 @@ export class InventoryRecipesComponent implements OnInit {
   editDish(d: DishRecipe) {
     this.dishId = d.menuItemId;
     this.simpleItemId = '';
-    // Un plato sin receta arranca escribiéndola; uno con receta se ve en filas
-    this.recipeMode = d.ingredients.length ? 'rows' : 'text';
+    this.recipeMode = 'rows';
+    this.closePicker();
+    this.showSimple = false;
     this.recipeText = '';
     this.picked = {};
     this.rows = d.ingredients.map((i) => ({ stockItemId: i.stockItemId, ...this.shown(i.quantity, i.unit) }));
@@ -251,8 +356,9 @@ export class InventoryRecipesComponent implements OnInit {
     this.inventory.setRecipe(d.menuItemId, ingredients).subscribe({
       next: () => {
         this.busy = false;
-        this.load();
         this.notify(ingredients.length ? 'Receta guardada' : 'Receta borrada');
+        if (ingredients.length) this.recipeSaved.emit(d.menuItemId);
+        else this.load();
       },
       error: (err) => this.fail(err, 'No se pudo guardar la receta'),
     });
@@ -270,8 +376,8 @@ export class InventoryRecipesComponent implements OnInit {
     this.inventory.setRecipe(d.menuItemId, [{ stockItemId: this.simpleItemId, quantity: 1 }]).subscribe({
       next: () => {
         this.busy = false;
-        this.load();
         this.notify('Listo: ahora cada venta descuenta 1 unidad');
+        this.recipeSaved.emit(d.menuItemId);
       },
       error: (err) => this.fail(err, 'No se pudo guardar la receta'),
     });
@@ -286,8 +392,8 @@ export class InventoryRecipesComponent implements OnInit {
       this.inventory.setRecipe(d.menuItemId, [{ stockItemId, quantity: 1 }]).subscribe({
         next: () => {
           this.busy = false;
-          this.load();
-          this.notify(existing ? 'Listo' : 'Listo: se creó el insumo. Cargá cuántas unidades tenés en Stock.');
+          this.notify(existing ? 'Listo' : 'Listo: se creó el insumo. Falta cargar la compra para saber cuánto te cuesta.');
+          this.recipeSaved.emit(d.menuItemId);
         },
         error: (err) => this.fail(err, 'No se pudo guardar la receta'),
       });

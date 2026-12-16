@@ -1,3 +1,4 @@
+import { ConfirmService } from 'src/app/components/confirm-dialog/confirm-dialog.component';
 import { Component, EventEmitter, OnInit, Output } from '@angular/core';
 import { CdkDragDrop, moveItemInArray } from '@angular/cdk/drag-drop';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -40,7 +41,7 @@ export class CategoriesComponent implements OnInit {
   // Avisa al panel de administración que cambiaron las categorías (para refrescar los selectores del menú)
   @Output() changed = new EventEmitter<void>();
 
-  constructor(private gestion: GestionService, private settings: SettingsService, private snackBar: MatSnackBar) {}
+  constructor(private gestion: GestionService, private settings: SettingsService, private snackBar: MatSnackBar, private confirmDialog: ConfirmService) {}
 
   ngOnInit() {
     this.settings.settings$.subscribe((s) => {
@@ -123,14 +124,18 @@ export class CategoriesComponent implements OnInit {
   remove(row: Row) {
     const n = row.itemsCount ?? 0;
     const extra = n > 0 ? ` Sus ${n} ${n === 1 ? 'plato queda' : 'platos quedan'} sin categoría (no se borran).` : '';
-    if (!window.confirm(`¿Eliminar la categoría "${row.name}"?${extra}`)) return;
-    this.gestion.deleteCategory(row._id).subscribe({
-      next: () => {
-        this.load();
-        this.changed.emit();
-      },
-      error: (err) => this.notify(this.message(err, 'No se pudo eliminar la categoría')),
-    });
+    this.confirmDialog
+      .ask({ title: 'Eliminar categoría', message: `¿Querés eliminar «${row.name}»?${extra}`, confirmText: 'Eliminar', tone: 'danger', icon: 'delete' })
+      .subscribe((ok) => {
+        if (!ok) return;
+        this.gestion.deleteCategory(row._id).subscribe({
+          next: () => {
+            this.load();
+            this.changed.emit();
+          },
+          error: (err) => this.notify(this.message(err, 'No se pudo eliminar la categoría')),
+        });
+      });
   }
 
   drop(event: CdkDragDrop<Row[]>) {

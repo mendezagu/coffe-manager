@@ -4,7 +4,7 @@ describe('Historial de acciones', () => {
   const log = (action: string, day: number) => ({ action, timestamp: new Date(2026, 0, day, 12).toISOString() });
 
   function build(logs = [log('Se liberó la mesa <strong>4</strong>', 1), log('Se imprimió <strong>el ticket final</strong>', 2)]) {
-    const component = new LogsComponent({ getLogs: () => logs } as any, {} as any, { locked: () => false } as any);
+    const component = new LogsComponent({ getLogs: () => logs } as any, {} as any, { locked: () => false } as any, {} as any);
     component.ngOnInit();
     return component;
   }

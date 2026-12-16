@@ -1,3 +1,4 @@
+import { ConfirmService } from 'src/app/components/confirm-dialog/confirm-dialog.component';
 import { Component, OnInit } from '@angular/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { DeliveryOrder, DeliveryService } from 'src/app/services/delivery.service';
@@ -34,6 +35,7 @@ export class DeliveryOrdersComponent implements OnInit {
     public settings: SettingsService,
     public plans: PlanService,
     private snackBar: MatSnackBar,
+    private confirmDialog: ConfirmService,
   ) {}
 
   ngOnInit() {
@@ -98,9 +100,11 @@ export class DeliveryOrdersComponent implements OnInit {
   }
 
   reject(o: DeliveryOrder) {
-    const reason = window.prompt('Motivo para el cliente (opcional). Ej: nos quedamos sin stock', '');
-    if (reason === null) return;
-    this.run(o, this.delivery.reject(o.id, reason));
+    this.confirmDialog
+      .prompt({ title: 'Rechazar pedido', message: 'Si querés, contale al cliente por qué.', confirmText: 'Rechazar', cancelText: 'Volver', tone: 'danger', icon: 'block', input: { label: 'Motivo (opcional)', placeholder: 'Ej: nos quedamos sin stock' } })
+      .subscribe((reason) => {
+        if (reason !== null) this.run(o, this.delivery.reject(o.id, reason));
+      });
   }
 
   complete(o: DeliveryOrder) {

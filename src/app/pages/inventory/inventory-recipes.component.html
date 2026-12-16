@@ -1,4 +1,6 @@
-<div>
+<app-inventory-purchase *ngIf="buyingName !== null" [items]="items" [initialName]="buyingName" (saved)="purchasedFromPicker()" (closed)="buyingName = null"></app-inventory-purchase>
+
+<div [hidden]="buyingName !== null">
   <p class="text-sm text-sage-600 mt-0 mb-4">
     La receta dice qué gasta <strong>una unidad</strong> de cada plato. Con eso, cada venta descuenta los insumos solos, el sistema marca como
     <strong>agotado</strong> lo que no se puede preparar y calcula cuánto te cuesta cada plato.
@@ -32,6 +34,13 @@
             <option value="without">Sin receta ({{ dishes.length - withRecipe }})</option>
           </select>
         </div>
+        <ng-container *ngIf="categoryChips as chips">
+          <div *ngIf="chips.length" class="mb-[10px] flex flex-wrap gap-[6px]" role="group" aria-label="Filtrar por categoría">
+            <button *ngFor="let c of chips; trackBy: trackChip" type="button" (click)="category = c.id" [attr.aria-pressed]="category === c.id"
+              class="min-h-[36px] rounded-full border px-[12px] text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700"
+              [ngClass]="category === c.id ? 'border-cafe-green-700 bg-cafe-green-700 text-white' : 'border-sage-300 bg-white text-sage-700 hover:bg-sage-50'">{{ c.name }} <span class="font-normal tabular-nums">({{ c.count }})</span></button>
+          </div>
+        </ng-container>
         <ul class="m-0 p-0 list-none max-h-[60vh] overflow-y-auto divide-y divide-sage-100">
           <li *ngFor="let d of filteredDishes">
             <button type="button" (click)="editDish(d)" class="w-full text-left px-2 py-2.5 flex items-center gap-2 hover:bg-sage-50 rounded-lg"
@@ -52,33 +61,10 @@
         <p *ngIf="!selectedDish" class="text-sm text-sage-500 m-0 py-8 text-center">Elegí un plato de la lista para armar o ver su receta.</p>
 
         <ng-container *ngIf="selectedDish as d">
-          <div role="heading" aria-level="3" class="text-sm font-semibold text-sage-700 m-0">{{ d.name }}</div>
-          <p class="text-sm text-sage-500 mt-1 mb-4">Precio de venta {{ d.price | money }}. Receta de <strong>una</strong> unidad.</p>
+          <div role="heading" aria-level="3" class="m-0 font-jakarta text-lg font-bold text-sage-900">{{ d.name }}</div>
+          <p class="m-0 mt-[4px] text-sm text-sage-600">Lo vendés a {{ d.price | money }}</p>
 
-          <div class="mb-4 inline-flex rounded-xl border border-sage-300 bg-white p-[3px]" role="group" aria-label="Cómo armar la receta">
-            <button type="button" (click)="setRecipeMode('text')" [attr.aria-pressed]="recipeMode === 'text'"
-              class="min-h-[40px] rounded-lg px-3.5 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700"
-              [ngClass]="recipeMode === 'text' ? 'bg-cafe-green-700 text-white' : 'text-sage-700 hover:bg-sage-50'">Escribirla</button>
-            <button type="button" (click)="setRecipeMode('rows')" [attr.aria-pressed]="recipeMode === 'rows'"
-              class="min-h-[40px] rounded-lg px-3.5 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700"
-              [ngClass]="recipeMode === 'rows' ? 'bg-cafe-green-700 text-white' : 'text-sage-700 hover:bg-sage-50'">Armar de a uno</button>
-          </div>
-
-          <div *ngIf="noIngredients" class="mb-4 p-4 bg-sage-50 border border-dashed border-sage-300 rounded-lg">
-            <p class="text-sm text-sage-700 m-0 mb-3"><strong>¿Es algo que se vende tal cual?</strong> Una gaseosa, un agua, un alfajor: se descuenta 1 unidad por cada venta.</p>
-            <button type="button" (click)="makeSimple(d)" [disabled]="busy"
-              class="px-4 py-2 border border-cafe-green-700 text-cafe-green-700 bg-white hover:bg-cafe-green-50 font-bold text-sm rounded-lg disabled:opacity-50">Es un producto que se vende tal cual</button>
-            <div *ngIf="unitItems.length" class="mt-3 pt-3 border-t border-sage-200 flex flex-wrap items-center gap-2 text-sm text-sage-700">
-              <span>o usá un insumo que ya creaste:</span>
-              <select [(ngModel)]="simpleItemId" aria-label="Insumo existente" class="px-2 py-1.5 rounded-xl border border-sage-300 text-sm bg-white">
-                <option value="">Elegí uno…</option>
-                <option *ngFor="let u of unitItems" [value]="u._id">{{ u.name }}</option>
-              </select>
-              <button type="button" (click)="linkSimple(d)" [disabled]="!simpleItemId || busy"
-                class="px-3 py-1.5 border border-cafe-green-700 text-cafe-green-700 bg-white hover:bg-cafe-green-50 font-bold text-xs rounded-lg disabled:opacity-50">Vincular (1 unidad por venta)</button>
-            </div>
-            <p class="text-xs text-sage-500 mt-3 mb-0">Si en cambio se prepara con varios insumos, escribilos o agregalos abajo.</p>
-          </div>
+          <div role="heading" aria-level="4" class="m-0 mb-[12px] mt-[22px] text-sm font-bold text-sage-900">{{ recipeMode === 'text' ? 'Pegá la receta' : '¿Qué lleva?' }}</div>
 
           <!-- Receta escrita: una línea por ingrediente, con lo que se entendió de cada una -->
           <ng-container *ngIf="recipeMode === 'text'">
@@ -114,36 +100,102 @@
           </ng-container>
 
           <ng-container *ngIf="recipeMode === 'rows'">
-          <div class="space-y-2">
-            <div *ngFor="let r of rows; let i = index" class="flex flex-wrap items-center gap-2 p-2 bg-sage-50 rounded-xl border border-sage-300">
-              <select [ngModel]="r.stockItemId" (ngModelChange)="r.stockItemId = $event; onItemChange(r)" [attr.aria-label]="'Insumo ' + (i + 1)" class="flex-1 min-w-[150px] px-2 py-2 rounded-xl border border-sage-300 text-sm bg-white">
-                <option *ngFor="let c of choices(r)" [value]="c._id">{{ c.name }}</option>
-              </select>
-              <input type="number" min="0" step="any" [(ngModel)]="r.quantity" [attr.aria-label]="'Cantidad ' + (i + 1)" placeholder="Cantidad"
-                class="w-28 px-2 py-2 rounded-xl border border-sage-300 text-sm text-right bg-white" />
-              <select *ngIf="unitOptions(r).length > 1" [(ngModel)]="r.unit" [attr.aria-label]="'Unidad ' + (i + 1)" class="w-[76px] px-2 py-2 rounded-xl border border-sage-300 text-sm bg-white">
-                <option *ngFor="let u of unitOptions(r)" [value]="u">{{ unitShort(u) }}</option>
-              </select>
-              <span *ngIf="unitOptions(r).length <= 1" class="text-sm text-sage-600 w-10">{{ unitShort(item(r.stockItemId)?.unit || '') }}</span>
-              <button type="button" (click)="removeRow(i)" aria-label="Quitar insumo" class="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-cafe-red-50 text-cafe-red-700">
-                <mat-icon class="!w-5 !h-5 !text-xl">close</mat-icon>
-              </button>
+            <ul *ngIf="rows.length" class="m-0 list-none space-y-[10px] p-0">
+              <li *ngFor="let r of rows; let i = index" class="grid grid-cols-[minmax(0,1fr)_150px_44px] items-center gap-[10px]">
+                <span class="min-w-0">
+                  <span class="block break-words text-sm font-semibold text-sage-900">{{ item(r.stockItemId)?.name }}</span>
+                  <span class="block text-xs text-sage-500">{{ (item(r.stockItemId)?.costPerUnit || 0) > 0 ? (rowCost(r) | money) : 'Sin precio de compra' }}</span>
+                </span>
+                <span class="input-box flex items-center overflow-hidden rounded-xl border border-sage-300 bg-white">
+                  <input [id]="'recipe-qty-' + i" type="number" min="0" step="any" inputmode="decimal" [(ngModel)]="r.quantity" placeholder="0"
+                    [attr.aria-label]="'Cuánto lleva de ' + item(r.stockItemId)?.name" class="input-bare h-[42px] min-w-0 flex-1 border-0 bg-transparent px-[12px] text-sm" />
+                  <select *ngIf="unitOptions(r).length > 1; else oneUnit" [(ngModel)]="r.unit" [attr.aria-label]="'Unidad de ' + item(r.stockItemId)?.name"
+                    class="input-bare h-[42px] w-[62px] flex-none border-0 bg-white px-[4px] text-sm text-sage-700">
+                    <option *ngFor="let u of unitOptions(r)" [value]="u">{{ unitShort(u) }}</option>
+                  </select>
+                  <ng-template #oneUnit><span class="flex-none pr-[12px] text-sm text-sage-600">{{ unitShort(item(r.stockItemId)?.unit || '') }}</span></ng-template>
+                </span>
+                <button type="button" (click)="removeRow(i)" [attr.aria-label]="'Quitar ' + item(r.stockItemId)?.name"
+                  class="grid h-[44px] w-[44px] place-items-center rounded-xl text-sage-500 hover:bg-cafe-red-50 hover:text-cafe-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700"><mat-icon aria-hidden="true">close</mat-icon></button>
+              </li>
+            </ul>
+
+            <button *ngIf="rows.length && !pickerOpen" type="button" (click)="openPicker()"
+              class="mt-[14px] flex min-h-[44px] w-full items-center justify-center rounded-xl border border-dashed border-cafe-green-700/40 bg-cafe-green-50 text-sm font-bold text-cafe-green-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700">+ Agregar otro</button>
+
+            <div *ngIf="!rows.length || pickerOpen" [class.mt-[14px]]="rows.length" (keydown.escape)="closePicker()">
+              <input id="recipe-picker" type="search" [(ngModel)]="pickerQuery" (focus)="pickerOpen = true" (input)="pickerOpen = true" (keydown.enter)="pickFirst($event)"
+                autocomplete="off" maxlength="60" placeholder="Buscar un insumo…" aria-label="Buscar un insumo"
+                class="h-[46px] w-full rounded-xl border border-sage-300 bg-white px-[14px] text-sm text-sage-900 focus:border-cafe-green-700 focus:outline-none" />
+              <div *ngIf="pickerOpen" class="mt-[6px] rounded-2xl border border-sage-200 bg-white p-[6px] shadow-soft">
+                <div class="max-h-[264px] overflow-y-auto">
+                  <button *ngFor="let it of pickerResults" type="button" (click)="addIngredient(it)"
+                    class="flex min-h-[44px] w-full items-center justify-between gap-[10px] rounded-lg px-[12px] text-left text-sm text-sage-900 hover:bg-sage-50 focus-visible:bg-sage-50 focus-visible:outline-none">
+                    <span class="min-w-0 break-words">{{ it.name }}</span>
+                    <span class="flex-none text-xs text-sage-500">tenés {{ formatQty(it.onHand, it.unit) }}</span>
+                  </button>
+                </div>
+                <p *ngIf="!pickerResults.length && !canCreateFromPicker" class="m-0 px-[12px] py-[10px] text-sm text-sage-500">No quedan insumos para agregar. Escribí el nombre de uno nuevo.</p>
+                <div *ngIf="canCreateFromPicker" class="px-[12px] py-[10px]" [class.border-t]="pickerResults.length" [class.border-sage-200]="pickerResults.length">
+                  <span class="block text-sm text-sage-700">¿No está lo que buscás?</span>
+                  <button type="button" (click)="createFromPicker()"
+                    class="mt-[8px] inline-flex min-h-[44px] items-center gap-[8px] rounded-xl bg-cafe-green-700 px-[16px] text-sm font-bold text-white hover:bg-cafe-green-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700 focus-visible:ring-offset-2">
+                    <mat-icon class="!h-5 !w-5 !text-xl" aria-hidden="true">add</mat-icon> Crear insumo «{{ pickerQuery.trim() }}»
+                  </button>
+                </div>
+              </div>
+            </div>
+          </ng-container>
+
+          <div *ngIf="hasPreview" class="mt-[22px] grid grid-cols-2 gap-[10px]">
+            <div class="rounded-2xl bg-sage-50 px-[14px] py-[12px]">
+              <p class="m-0 text-xs text-sage-600">Te cuesta</p>
+              <p class="m-0 mt-[4px] text-[22px] font-bold tabular-nums text-sage-900">{{ previewCost | money }}</p>
+            </div>
+            <div class="rounded-2xl px-[14px] py-[12px]" [ngClass]="(previewMargin ?? 0) < 0 ? 'bg-cafe-red-50' : 'bg-cafe-green-50'">
+              <p class="m-0 text-xs text-sage-600">{{ (previewMargin ?? 0) < 0 ? 'Perdés' : 'Ganás' }} por venta</p>
+              <p class="m-0 mt-[4px] text-[22px] font-bold tabular-nums" [ngClass]="(previewMargin ?? 0) < 0 ? 'text-cafe-red-700' : 'text-cafe-green-700'">{{ previewMargin | money }}</p>
             </div>
           </div>
 
-          <button type="button" (click)="addRow()" class="mt-2 px-3 py-1.5 text-sm font-medium rounded-xl border border-sage-300 text-sage-700 bg-white hover:bg-sage-50">+ Agregar insumo</button>
-          </ng-container>
-
-          <div *ngIf="hasPreview" class="mt-4 p-3 bg-cafe-green-50 border border-cafe-green-200 rounded-lg text-sm grid grid-cols-3 gap-2 text-center">
-            <div><p class="m-0 text-xs font-bold text-sage-500">Costo</p><p class="m-0 font-bold text-sage-900">{{ previewCost | money }}</p></div>
-            <div><p class="m-0 text-xs font-bold text-sage-500">Ganancia</p><p class="m-0 font-bold" [ngClass]="(previewMargin ?? 0) < 0 ? 'text-cafe-red-700' : 'text-cafe-green-700'">{{ previewMargin | money }}</p></div>
-            <div><p class="m-0 text-xs font-bold text-sage-500">Margen</p><p class="m-0 font-bold text-sage-900">{{ d.price > 0 && previewMargin !== null ? ((previewMargin / d.price) | percent:'1.0-0') : '–' }}</p></div>
+          <div class="mt-[18px] flex gap-[8px]">
+            <button *ngIf="!noIngredients || d.ingredients.length" type="button" (click)="saveDish()" [disabled]="busy || (recipeMode === 'text' && !canSaveText)"
+              class="min-h-[46px] flex-1 rounded-xl bg-cafe-green-700 px-[20px] text-sm font-bold text-white hover:bg-cafe-green-800 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700 focus-visible:ring-offset-2">{{ busy ? 'Guardando…' : noIngredients && recipeMode === 'rows' ? 'Borrar receta' : 'Guardar receta' }}</button>
+            <button type="button" (click)="dishId = null" class="min-h-[46px] rounded-xl border border-sage-300 bg-white px-[20px] text-sm font-semibold text-sage-700 hover:bg-sage-50">Cerrar</button>
           </div>
 
-          <div class="mt-4 flex gap-2">
-            <button type="button" (click)="saveDish()" [disabled]="busy || (recipeMode === 'text' && !canSaveText)"
-              class="px-5 py-2.5 bg-cafe-green-700 hover:bg-cafe-green-800 text-white font-semibold text-sm rounded-xl disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700 focus-visible:ring-offset-2">{{ busy ? 'Guardando…' : 'Guardar receta' }}</button>
-            <button type="button" (click)="dishId = null" class="px-5 py-2.5 border border-sage-200 text-sage-700 font-medium text-sm rounded-lg hover:bg-sage-50">Cerrar</button>
+          <!-- Las otras dos formas, sin competir con la principal -->
+          <div *ngIf="noIngredients || recipeMode === 'text'" class="mt-[22px] border-t border-sage-200 pt-[12px] text-sm text-sage-600">
+            <ng-container *ngIf="recipeMode === 'rows'; else backToList">
+              <div *ngIf="!d.ingredients.length" class="flex flex-wrap items-center gap-x-[6px]">
+                <span>¿Lo comprás hecho, como una gaseosa?</span>
+                <button type="button" (click)="showSimple = !showSimple" [attr.aria-expanded]="showSimple"
+                  class="min-h-[40px] font-semibold text-cafe-green-700 underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700">Se vende tal cual</button>
+              </div>
+              <div *ngIf="showSimple && !d.ingredients.length" class="mb-[8px] rounded-2xl bg-sage-50 p-[14px]">
+                <p class="m-0 text-sm text-sage-700">Cada venta va a descontar 1 unidad.</p>
+                <button type="button" (click)="makeSimple(d)" [disabled]="busy"
+                  class="mt-[10px] min-h-[44px] rounded-xl bg-cafe-green-700 px-[14px] text-sm font-bold text-white hover:bg-cafe-green-800 disabled:opacity-50">Crear el insumo «{{ d.name }}»</button>
+                <div *ngIf="unitItems.length" class="mt-[12px] flex flex-wrap items-center gap-[8px] border-t border-sage-200 pt-[12px]">
+                  <span>o usá uno que ya tenés:</span>
+                  <select [(ngModel)]="simpleItemId" aria-label="Insumo existente" class="min-h-[44px] rounded-xl border border-sage-300 bg-white px-[10px] text-sm">
+                    <option value="">Elegí uno…</option>
+                    <option *ngFor="let u of unitItems" [value]="u._id">{{ u.name }}</option>
+                  </select>
+                  <button type="button" (click)="linkSimple(d)" [disabled]="!simpleItemId || busy"
+                    class="min-h-[44px] rounded-xl border border-cafe-green-700/40 px-[14px] text-sm font-semibold text-cafe-green-700 hover:bg-cafe-green-50 disabled:opacity-50">Usar este</button>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-x-[6px]">
+                <span>¿Tenés la receta anotada?</span>
+                <button type="button" (click)="setRecipeMode('text')"
+                  class="min-h-[40px] font-semibold text-cafe-green-700 underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700">Pegarla como texto</button>
+              </div>
+            </ng-container>
+            <ng-template #backToList>
+              <button type="button" (click)="setRecipeMode('rows')"
+                class="min-h-[40px] font-semibold text-cafe-green-700 underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700">Volver a elegir los insumos de la lista</button>
+            </ng-template>
           </div>
         </ng-container>
       </section>

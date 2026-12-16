@@ -10,13 +10,20 @@
     </div>
   </div>
 
+  <label *ngIf="data.input as field" class="mt-5 block">
+    <span class="mb-1.5 block text-sm font-medium text-sage-700">{{ field.label }}</span>
+    <input [type]="field.type || 'text'" [value]="value" (input)="value = $any($event.target).value" (keydown.enter)="accept()"
+      [placeholder]="field.placeholder || ''" autocomplete="new-password" cdkFocusInitial
+      class="h-11 w-full rounded-xl border border-sage-300 bg-white px-3 text-sm text-sage-900 focus:border-cafe-green-700 focus:outline-none" />
+  </label>
+
   <div class="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-    <button type="button" (click)="ref.close(false)"
+    <button *ngIf="!data.hideCancel" type="button" (click)="ref.close(false)"
       class="h-11 rounded-xl border border-sage-200 bg-white px-5 text-sm font-bold text-sage-700 hover:bg-sage-50">
       {{ data.cancelText || 'Cancelar' }}
     </button>
-    <button type="button" (click)="ref.close(true)" [attr.cdkFocusInitial]="danger ? null : ''"
-      class="h-11 rounded-xl px-5 text-sm font-bold text-white"
+    <button type="button" (click)="accept()" [disabled]="!valid" [attr.cdkFocusInitial]="danger || data.input ? null : ''"
+      class="h-11 rounded-xl px-5 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"
       [ngClass]="danger ? 'bg-cafe-red-700 hover:bg-cafe-red-800' : 'bg-cafe-green-700 hover:bg-cafe-green-800'">
       {{ data.confirmText || 'Aceptar' }}
     </button>

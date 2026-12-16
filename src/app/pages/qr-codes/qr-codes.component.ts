@@ -1,3 +1,4 @@
+import { ConfirmService } from 'src/app/components/confirm-dialog/confirm-dialog.component';
 import { Component, OnInit } from '@angular/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import QRCode from 'qrcode';
@@ -48,7 +49,7 @@ export class QrCodesComponent implements OnInit {
     return this.cards.filter((c) => (tab === 'none' ? !c.sector : c.sector === tab));
   }
 
-  constructor(private qr: QrService, public settings: SettingsService, private snackBar: MatSnackBar) {}
+  constructor(private qr: QrService, public settings: SettingsService, private snackBar: MatSnackBar, private confirmDialog: ConfirmService) {}
 
   ngOnInit() {
     this.load();
@@ -128,10 +129,13 @@ export class QrCodesComponent implements OnInit {
   }
 
   regenerate(card: QrCard) {
-    const ok = confirm(
-      `¿Regenerar el QR de "${card.name}"?\n\nEl QR que ya está impreso y pegado en esa mesa va a dejar de funcionar y vas a tener que imprimir y pegar uno nuevo.`,
-    );
-    if (!ok || this.busy) return;
+    this.confirmDialog
+      .ask({ title: `¿Regenerar el QR de «${card.name}»?`, message: 'El QR que ya está impreso y pegado en esa mesa va a dejar de funcionar y vas a tener que imprimir y pegar uno nuevo.', confirmText: 'Regenerar', tone: 'danger', icon: 'qr_code_2' })
+      .subscribe((ok) => ok && this.doRegenerate(card));
+  }
+
+  private doRegenerate(card: QrCard) {
+    if (this.busy) return;
     this.busy = true;
     this.qr.regenerate(card.id).subscribe({
       next: () => {

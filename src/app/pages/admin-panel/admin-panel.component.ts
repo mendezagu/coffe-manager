@@ -1,3 +1,4 @@
+import { ConfirmService } from 'src/app/components/confirm-dialog/confirm-dialog.component';
 import { Component, TemplateRef, ViewChild } from '@angular/core';
 import { FilterTab } from 'src/app/components/filter-tabs/filter-tabs.component';
 import { ActivatedRoute } from '@angular/router';
@@ -218,7 +219,8 @@ export class AdminPanelComponent {
     public plans: PlanService,
     private menuImages: MenuImageService,
     private cropper: ImageCropService,
-    route: ActivatedRoute
+    route: ActivatedRoute,
+    private confirmDialog: ConfirmService,
   ) {
     route.paramMap.subscribe((params) => {
       const key = params.get('section');
@@ -381,11 +383,15 @@ export class AdminPanelComponent {
   deleteSector(sector: Sector) {
     const count = this.tablesInSector(sector._id);
     const detail = count > 0 ? ` Sus ${count} mesa(s) quedarán sin sector.` : '';
-    if (!confirm(`¿Eliminar el sector "${sector.name}"?${detail}`)) return;
-    this.gestionService.deleteSector(sector._id).subscribe(() => {
-      this.loadSectors();
-      this.loadTables();
-    });
+    this.confirmDialog
+      .ask({ title: 'Eliminar sector', message: `¿Querés eliminar «${sector.name}»?${detail}`, confirmText: 'Eliminar', tone: 'danger', icon: 'delete' })
+      .subscribe((ok) => {
+        if (!ok) return;
+        this.gestionService.deleteSector(sector._id).subscribe(() => {
+          this.loadSectors();
+          this.loadTables();
+        });
+      });
   }
 
   // Abre un template como diálogo; al cerrarse (por guardar, cancelar, Esc o clic afuera) ejecuta onClose

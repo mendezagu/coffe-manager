@@ -1,3 +1,4 @@
+import { ConfirmService } from 'src/app/components/confirm-dialog/confirm-dialog.component';
 import { MatDialog } from '@angular/material/dialog';
 import { PlanLimitDialogComponent, isPlanLimitError } from 'src/app/components/plan-limit-dialog/plan-limit-dialog.component';
 import { Component, EventEmitter, OnInit, Output } from '@angular/core';
@@ -31,7 +32,7 @@ export class UsersComponent implements OnInit {
   // Avisa al panel de administración que cambió la lista (para actualizar el contador de la tarjeta)
   @Output() changed = new EventEmitter<void>();
 
-  constructor(private userService: UserService, private snackBar: MatSnackBar, public settings: SettingsService, private dialog: MatDialog) {}
+  constructor(private userService: UserService, private snackBar: MatSnackBar, public settings: SettingsService, private dialog: MatDialog, private confirmDialog: ConfirmService) {}
 
   // ---- Código del local ----
   editingCode = false;
@@ -126,25 +127,27 @@ export class UsersComponent implements OnInit {
   }
 
   resetPassword(user: AppUser) {
-    const password = window.prompt(`Nueva contraseña para ${user.name} (mínimo 8 caracteres):`);
-    if (password === null) return;
-    if (password.length < 8) {
-      this.notify('La contraseña debe tener al menos 8 caracteres');
-      return;
-    }
-    this.update(user, { password }, 'Contraseña actualizada');
+    this.confirmDialog
+      .prompt({ title: 'Cambiar contraseña', message: `Elegí la nueva contraseña de ${user.name}.`, confirmText: 'Guardar', icon: 'lock', input: { label: 'Nueva contraseña (mínimo 8 caracteres)', type: 'password', minLength: 8 } })
+      .subscribe((password) => {
+        if (password !== null) this.update(user, { password }, 'Contraseña actualizada');
+      });
   }
 
   remove(user: AppUser) {
-    if (!window.confirm(`¿Eliminar a ${user.name}? Esta acción no se puede deshacer.`)) return;
-    this.userService.deleteUser(user.id).subscribe({
-      next: () => {
-        this.notify('Usuario eliminado');
-        this.load();
-        this.changed.emit();
-      },
-      error: (err) => this.notify(this.errorMessage(err, 'No se pudo eliminar el usuario')),
-    });
+    this.confirmDialog
+      .ask({ title: 'Eliminar usuario', message: `¿Querés eliminar a ${user.name}? No se puede deshacer.`, confirmText: 'Eliminar', tone: 'danger', icon: 'person_remove' })
+      .subscribe((ok) => {
+        if (!ok) return;
+        this.userService.deleteUser(user.id).subscribe({
+          next: () => {
+            this.notify('Usuario eliminado');
+            this.load();
+            this.changed.emit();
+          },
+          error: (err) => this.notify(this.errorMessage(err, 'No se pudo eliminar el usuario')),
+        });
+      });
   }
 
   private update(user: AppUser, data: Parameters<UserService['updateUser']>[1], okMessage: string) {

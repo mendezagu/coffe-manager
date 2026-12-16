@@ -1,3 +1,4 @@
+import { ConfirmService } from 'src/app/components/confirm-dialog/confirm-dialog.component';
 import { AfterViewInit, Component, ElementRef, HostListener, NgZone, OnDestroy, OnInit, QueryList, ViewChild, ViewChildren } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -69,6 +70,7 @@ export class CardComponent implements OnInit, AfterViewInit, OnDestroy {
     private realtime: RealtimeService,
     private onboarding: OnboardingService,
     private shift: ShiftService,
+    private confirmDialog: ConfirmService,
   ) {
     this.role$ = this.userService.getRoleState();
   }
@@ -485,6 +487,13 @@ export class CardComponent implements OnInit, AfterViewInit, OnDestroy {
     return m !== null && m >= 60;
   }
 
+  // Ocupada hace 30 minutos o más: la ficha titila en rojo (si además pide atención por QR, manda el naranja)
+  readonly overdueMinutes = 30;
+  isOverdue(table: Table): boolean {
+    const m = this.elapsedMinutes(table);
+    return m !== null && m >= this.overdueMinutes && this.tileTone(table) === 'busy';
+  }
+
   readonly tileStyles = {
     free: {
       tile: 'mt mt--free text-[var(--floor-free-ink)]',
@@ -639,6 +648,19 @@ export class CardComponent implements OnInit, AfterViewInit, OnDestroy {
 
   // Vista conjunta: todos los sectores uno arriba del otro. Vista por sector: solo el de la pestaña activa.
   get visibleGroups(): TableGroup[] {
+    const groups = this.groupsForMode();
+    if (!this.isMobile) return groups;
+    // Celular: las mesas demoradas van arriba de todo, la que lleva más tiempo primero
+    const late = groups.flatMap(g => g.tables).filter(t => this.isOverdue(t));
+    if (late.length === 0) return groups;
+    late.sort((a, b) => (this.elapsedMinutes(b) ?? 0) - (this.elapsedMinutes(a) ?? 0));
+    const rest = groups
+      .map(g => ({ ...g, tables: g.tables.filter(t => !this.isOverdue(t)) }))
+      .filter(g => g.tables.length > 0);
+    return [{ key: '__late__', name: 'Demoradas', tables: late }, ...rest];
+  }
+
+  private groupsForMode(): TableGroup[] {
     let groups = this.tableGroups;
     // El sector elegido solo filtra en la vista por sector; en la vista conjunta se ven todas las mesas
     if (this.effectiveMode !== 'flat' && this.hasSectors && this.activeGroupKey !== '__all__') {
@@ -660,6 +682,7 @@ export class CardComponent implements OnInit, AfterViewInit, OnDestroy {
   // ---- Plano del salón (pantallas anchas) ----
   // En el celular el plano no entra bien: ahí la vista guardada como "plano" se muestra por sectores, como siempre.
   isDesktop = false;
+  isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
   private desktopQuery?: MediaQueryList;
   private onDesktopChange = () => this.syncDesktop();
 
@@ -670,6 +693,7 @@ export class CardComponent implements OnInit, AfterViewInit, OnDestroy {
   syncDesktop(): void {
     const wide = this.desktopQuery ? this.desktopQuery.matches : typeof window !== 'undefined' && window.innerWidth >= 1024;
     this.isDesktop = wide || (typeof window !== 'undefined' && window.innerWidth >= 1024);
+    this.isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
     if (!this.isDesktop) this.editingPlan = false;
   }
 
@@ -1075,7 +1099,7 @@ addMenuItems(table: Table): void {
           },
           error: (error) => {
             console.error('Error al asignar el mozo:', error);
-            alert('No se pudo asignar el mozo. Inténtalo nuevamente.');
+            this.confirmDialog.notice('No se pudo asignar el mozo. Inténtalo nuevamente.');
           }
         });
       }
@@ -1170,7 +1194,7 @@ openWaiterDialog(table: Table): void {
         },
         error: (error) => {
           console.error('Error al asignar el mozo:', error);
-          alert('No se pudo asignar el mozo. Inténtalo nuevamente.');
+          this.confirmDialog.notice('No se pudo asignar el mozo. Inténtalo nuevamente.');
         }
       });
     }
@@ -1244,12 +1268,12 @@ printTicket(tableId: string): void {
   const table = this.tables.find(t => t.id === tableId);
 
   if (!table) {
-    alert("Mesa no encontrada.");
+    this.confirmDialog.notice("Mesa no encontrada.");
     return;
   }
 
   if (!table.orders || table.orders.length === 0) {
-    alert("No hay órdenes registradas para imprimir.");
+    this.confirmDialog.notice("No hay órdenes registradas para imprimir.");
     return;
   }
 

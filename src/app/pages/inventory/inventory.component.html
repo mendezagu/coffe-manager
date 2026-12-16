@@ -64,12 +64,12 @@
           </li>
         </ul>
         <p class="m-0 border-t border-sage-100 px-[16px] py-[12px] text-sm text-sage-600 sm:px-[20px]">
-          Con tu primer insumo se habilita <strong>Control</strong>; con tu primera receta, <strong>Rentabilidad</strong>.
+          Con esos dos pasos, en <strong>Rentabilidad</strong> ves cuánto te cuesta el plato y cuánto ganás.
         </p>
       </section>
 
       <div class="inline-flex flex-wrap p-[3px] mb-5 bg-white border border-sage-300 rounded-xl shadow-soft" role="tablist" aria-label="Secciones del inventario">
-        <button *ngFor="let t of visibleTabs" type="button" role="tab" (click)="tab = t.key" [attr.aria-selected]="tab === t.key"
+        <button *ngFor="let t of visibleTabs" type="button" role="tab" (click)="openTab(t.key)" [attr.aria-selected]="tab === t.key"
           class="px-3.5 py-2 text-sm font-medium rounded-lg transition-colors inline-flex items-center gap-1.5 min-h-[40px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700"
           [ngClass]="tab === t.key ? 'bg-cafe-green-700 text-white' : 'text-sage-700 hover:bg-sage-50'">
           <mat-icon class="!w-4 !h-4 !text-base">{{ t.icon }}</mat-icon>
@@ -77,22 +77,12 @@
         </button>
       </div>
 
-      <app-inventory-stock *ngIf="tab === 'stock'" (changed)="refreshSetup()"></app-inventory-stock>
-      <app-inventory-recipes *ngIf="tab === 'recipes'" (changed)="refreshSetup()"></app-inventory-recipes>
-      <app-inventory-profit *ngIf="tab === 'profit'"></app-inventory-profit>
+      <app-inventory-stock *ngIf="tab === 'stock'" [startPurchase]="startPurchase" (changed)="refreshSetup()" (purchased)="onPurchased()" (createRecipe)="openTab('recipes')"></app-inventory-stock>
+      <app-inventory-recipes *ngIf="tab === 'recipes'" (changed)="refreshSetup()" (recipeSaved)="onRecipeSaved($event)"></app-inventory-recipes>
+      <app-inventory-profit *ngIf="tab === 'profit'" [highlightId]="highlightDishId" (purchase)="go('stock')" (recipes)="openTab('recipes')"></app-inventory-profit>
 
-      <ng-container *ngIf="tab === 'control'">
-        <div class="mb-4 inline-flex rounded-xl border border-sage-300 bg-white p-[3px] shadow-soft" role="group" aria-label="Qué controlar">
-          <button type="button" (click)="control = 'count'" [attr.aria-pressed]="control === 'count'"
-            class="min-h-[40px] rounded-lg px-3.5 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700"
-            [ngClass]="control === 'count' ? 'bg-cafe-green-700 text-white' : 'text-sage-700 hover:bg-sage-50'">Contar el stock</button>
-          <button type="button" (click)="control = 'movements'" [attr.aria-pressed]="control === 'movements'"
-            class="min-h-[40px] rounded-lg px-3.5 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700"
-            [ngClass]="control === 'movements' ? 'bg-cafe-green-700 text-white' : 'text-sage-700 hover:bg-sage-50'">Movimientos</button>
-        </div>
-        <app-inventory-count *ngIf="control === 'count'"></app-inventory-count>
-        <app-inventory-movements *ngIf="control === 'movements'"></app-inventory-movements>
-      </ng-container>
+      <app-inventory-count *ngIf="tab === 'count'"></app-inventory-count>
+      <app-inventory-movements *ngIf="tab === 'history'"></app-inventory-movements>
     </ng-container>
 
   </div>

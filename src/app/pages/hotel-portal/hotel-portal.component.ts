@@ -1,3 +1,4 @@
+import { ConfirmService } from 'src/app/components/confirm-dialog/confirm-dialog.component';
 import { Component, OnInit } from '@angular/core';
 import QRCode from 'qrcode';
 import { HotelPortalService, HotelSummary, VoucherView, apiMessage } from 'src/app/services/hotels.service';
@@ -40,7 +41,7 @@ export class HotelPortalComponent implements OnInit {
   url = '';
   qr = '';
 
-  constructor(private portal: HotelPortalService) {}
+  constructor(private portal: HotelPortalService, private confirmDialog: ConfirmService) {}
 
   ngOnInit() {
     if (this.portal.token) {
@@ -111,14 +112,18 @@ export class HotelPortalComponent implements OnInit {
   }
 
   cancel(id: string, guest: string) {
-    if (!confirm(`¿Anular el voucher de ${guest}? No se puede deshacer.`)) return;
-    this.portal.cancelVoucher(id).subscribe({
-      next: () => {
-        this.say('Voucher anulado');
-        this.load();
-      },
-      error: (err) => this.fail(apiMessage(err, 'No se pudo anular el voucher')),
-    });
+    this.confirmDialog
+      .ask({ title: 'Anular voucher', message: `Se anula el voucher de ${guest}. No se puede deshacer.`, confirmText: 'Anular', cancelText: 'Volver', tone: 'danger', icon: 'block' })
+      .subscribe((ok) => {
+        if (!ok) return;
+        this.portal.cancelVoucher(id).subscribe({
+          next: () => {
+            this.say('Voucher anulado');
+            this.load();
+          },
+          error: (err) => this.fail(apiMessage(err, 'No se pudo anular el voucher')),
+        });
+      });
   }
 
   copy(text: string) {

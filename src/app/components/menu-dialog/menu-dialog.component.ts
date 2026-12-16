@@ -1,3 +1,4 @@
+import { ConfirmService } from 'src/app/components/confirm-dialog/confirm-dialog.component';
 import { Component, Inject, OnDestroy } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { ModifierPickerDialogComponent } from '../modifier-picker-dialog/modifier-picker-dialog.component';
@@ -27,7 +28,8 @@ export class MenuDialogComponent implements OnDestroy {
     private tickets: TicketService,
     private dialog: MatDialog,
     public dialogRef: MatDialogRef<MenuDialogComponent>,
-    @Inject(MAT_DIALOG_DATA) public data: Table  // Se pasa la información de la mesa si es necesario
+    @Inject(MAT_DIALOG_DATA) public data: Table, // Se pasa la información de la mesa si es necesario
+    private confirmDialog: ConfirmService,
   ) {}
 
   // Modificadores (tamaño, leche, extras…) que ofrece cada plato
@@ -210,7 +212,7 @@ updateQuantity(menu: MenuItem, event: Event): void {
    // Cierra el diálogo después de imprimir el ticket
    printTicket(): void {
     if (!this.selectedItems.length) {
-      alert("No hay ítems seleccionados para imprimir.");
+      this.confirmDialog.notice("No hay ítems seleccionados para imprimir.");
       return;
     }
   
@@ -222,7 +224,7 @@ updateQuantity(menu: MenuItem, event: Event): void {
     // el navegador la bloquea cuando la respuesta tarda y la comanda no sale.
     const printWin = this.tickets.preopen();
     if (!printWin) {
-      alert('El navegador bloqueó la ventana de impresión. Permití las ventanas emergentes para este sitio y volvé a intentar.');
+      this.confirmDialog.notice('El navegador bloqueó la ventana de impresión. Permití las ventanas emergentes para este sitio y volvé a intentar.');
       return;
     }
     this.printWin = printWin;
@@ -273,7 +275,7 @@ updateQuantity(menu: MenuItem, event: Event): void {
         this.saving = false;
         printWin.close();
         console.error("Error al actualizar la mesa:", error);
-        alert(this.serverMessage(error, 'Ocurrió un error al actualizar la mesa antes de imprimir.'));
+        this.confirmDialog.notice(this.serverMessage(error, 'Ocurrió un error al actualizar la mesa antes de imprimir.'));
       }
     );
   }
@@ -286,7 +288,7 @@ updateQuantity(menu: MenuItem, event: Event): void {
     if (limit !== null && limit !== undefined) {
       const already = this.selectedItems.filter((s) => s._id === menu._id).reduce((n, s) => n + (s.quantity ?? 0), 0);
       if (limit === 0 || already + (menu.quantity ?? 1) > limit) {
-        alert(limit === 0 ? `${menu.name} está agotado.` : `Solo quedan ${limit} de ${menu.name}.`);
+        this.confirmDialog.notice(limit === 0 ? `${menu.name} está agotado.` : `Solo quedan ${limit} de ${menu.name}.`);
         return;
       }
     }

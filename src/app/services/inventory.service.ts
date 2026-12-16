@@ -16,6 +16,7 @@ export type StockStatus = 'ok' | 'low' | 'out';
 export interface StockItem {
   _id: string;
   name: string;
+  category?: string | null; // null = nadie la eligió: se muestra la sugerida
   unit: string;
   onHand: number;
   minStock: number;
@@ -101,7 +102,7 @@ export class InventoryService {
     return this.http.post<StockItem>(`${this.baseUrl}/items`, input);
   }
 
-  updateItem(id: string, input: { name?: string; minStock?: number; costPerUnit?: number; active?: boolean }): Observable<StockItem> {
+  updateItem(id: string, input: { name?: string; category?: string; minStock?: number; costPerUnit?: number; active?: boolean }): Observable<StockItem> {
     return this.http.put<StockItem>(`${this.baseUrl}/items/${id}`, input);
   }
 
@@ -111,6 +112,18 @@ export class InventoryService {
 
   purchase(id: string, input: { quantity: number; unitCost?: number; supplier?: string; note?: string }): Observable<StockItem> {
     return this.http.post<StockItem>(`${this.baseUrl}/items/${id}/purchase`, input);
+  }
+
+  purchaseMany(input: {
+    lines: { stockItemId?: string; name?: string; unit?: string; quantity: number; totalCost?: number; minStock?: number; category?: string }[];
+    supplier?: string;
+    note?: string;
+  }): Observable<{ lines: number; created: number }> {
+    return this.http.post<{ lines: number; created: number }>(`${this.baseUrl}/purchases`, input);
+  }
+
+  lastCosts(): Observable<Record<string, number>> {
+    return this.http.get<Record<string, number>>(`${this.baseUrl}/purchases/last-costs`);
   }
 
   waste(id: string, input: { quantity: number; reason: string }): Observable<StockItem> {
@@ -125,8 +138,9 @@ export class InventoryService {
     return this.http.post<CountResult>(`${this.baseUrl}/count`, input);
   }
 
-  movements(filter: { stockItemId?: string; limit?: number } = {}): Observable<StockMovement[]> {
+  movements(filter: { stockItemId?: string; limit?: number; type?: StockMovement['type'] } = {}): Observable<StockMovement[]> {
     let params = new HttpParams();
+    if (filter.type) params = params.set('type', filter.type);
     if (filter.stockItemId) params = params.set('stockItemId', filter.stockItemId);
     if (filter.limit) params = params.set('limit', String(filter.limit));
     return this.http.get<StockMovement[]>(`${this.baseUrl}/movements`, { params });

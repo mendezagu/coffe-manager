@@ -1,3 +1,4 @@
+import { ConfirmService } from 'src/app/components/confirm-dialog/confirm-dialog.component';
 import { Component, OnInit } from '@angular/core';
 import { GestionService } from 'src/app/services/gestionService';
 import { SettingsService } from 'src/app/services/settings.service';
@@ -63,7 +64,7 @@ export class LogsComponent implements OnInit {
   page = 1;
   pageSize = 20;
 
-  constructor(private gestionService: GestionService, public settings: SettingsService, public plans: PlanService) {}
+  constructor(private gestionService: GestionService, public settings: SettingsService, public plans: PlanService, private confirmDialog: ConfirmService) {}
 
   // El historial es de Pro en adelante. Solo se bloquea cuando ya llegaron los datos del plan (si no, parpadearía al entrar)
   get locked(): boolean {
@@ -195,10 +196,14 @@ export class LogsComponent implements OnInit {
   }
 
   clearLogs(): void {
-    if (!confirm('¿Borrar todo el historial de acciones? No se puede deshacer.')) return;
-    this.gestionService.clearLogs();
-    this.rows = [];
-    this.page = 1;
+    this.confirmDialog
+      .ask({ title: 'Borrar el historial', message: 'Se borra todo el historial de acciones. No se puede deshacer.', confirmText: 'Borrar', tone: 'danger', icon: 'delete' })
+      .subscribe((ok) => {
+        if (!ok) return;
+        this.gestionService.clearLogs();
+        this.rows = [];
+        this.page = 1;
+      });
   }
 
   trackRow(_i: number, r: LogRow) {

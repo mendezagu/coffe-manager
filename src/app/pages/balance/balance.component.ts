@@ -335,7 +335,7 @@ export class BalanceComponent implements OnInit, OnDestroy {
             this.shiftStart = d;
             this.applyShift();
           },
-          error: () => alert('No se pudo comenzar el turno. Revisá la conexión e intentá de nuevo.'),
+          error: () => this.confirmDialog.notice('No se pudo comenzar el turno. Revisá la conexión e intentá de nuevo.'),
         });
       });
   }

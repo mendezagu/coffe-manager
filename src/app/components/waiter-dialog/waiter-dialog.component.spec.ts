@@ -4,7 +4,7 @@ import { WaiterDialogComponent } from './waiter-dialog.component';
 describe('Asignar mozo', () => {
   function build() {
     const ref = jasmine.createSpyObj('MatDialogRef', ['close']);
-    const component = new WaiterDialogComponent(ref, {}, { getWaiters: () => of([{ _id: 'w1', name: 'Ana' }]) } as any);
+    const component = new WaiterDialogComponent(ref, {}, { getWaiters: () => of([{ _id: 'w1', name: 'Ana' }]) } as any, { notice: () => {} } as any);
     component.ngOnInit();
     return { component, ref };
   }

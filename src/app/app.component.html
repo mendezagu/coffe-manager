@@ -12,7 +12,7 @@
       <div class="min-w-0 flex-1">
         <span class="block truncate text-[15px] font-bold leading-tight text-white">{{ (settings.settings$ | async)?.name }}</span>
         <div class="mt-1 flex flex-wrap items-center gap-x-[6px] gap-y-1 text-[11px] leading-tight">
-          <span *ngIf="user$ | async as user" class="font-bold text-[#6fe3c6]">{{ roleLabels[user.role] }}</span>
+          <span *ngIf="user$ | async as user" class="min-w-0 basis-full break-words text-xs leading-snug text-[#e3e7ed]"><strong class="font-bold text-[#6fe3c6]">{{ roleLabels[user.role] }}<ng-container *ngIf="user.name?.trim()">:</ng-container></strong> {{ user.name }}</span>
           <!-- Código del local: cualquier persona del equipo lo ve acá, por si tiene que ingresar en otro dispositivo -->
           <button *ngIf="(settings.settings$ | async)?.loginCode as code" type="button" (click)="copyCode(code)" [attr.aria-label]="'Copiar el código del local ' + code" title="Copiar el código del local"
             class="nav-item-btn inline-flex min-w-0 items-center gap-1 rounded-md bg-white/10 px-[6px] py-[1px] font-mono text-[10.5px] text-[#e3e7ed]">
