@@ -546,22 +546,59 @@ refreshMenu(): Observable<MenuItem[]> {
     );
   }
 
-    // 📌 Logs de acciones
-saveLog(action: string): void {
-  const timestamp = new Date().toISOString();
-  const logEntry = { action, timestamp };
-  const existingLogs = JSON.parse(localStorage.getItem('appLogs') || '[]');
-  existingLogs.push(logEntry);
-  localStorage.setItem('appLogs', JSON.stringify(existingLogs));
-  console.log('[LOG GUARDADO]', logEntry); // 👈 Agrega esto temporalmente
-}
+  // 📌 Historial de acciones: se guarda en el servidor (90 días), así el administrador lo ve desde cualquier dispositivo.
+  // Si no hay conexión, la acción queda pendiente en este dispositivo y se envía en cuanto se pueda (con su hora original).
+  private static readonly PENDING_KEY = 'appLogsPending';
+  private flushingLogs = false;
 
-getLogs(): { action: string; timestamp: string }[] {
-  return JSON.parse(localStorage.getItem('appLogs') || '[]');
-}
+  saveLog(action: string): void {
+    const pending = this.pendingLogs();
+    pending.push({ action, at: new Date().toISOString() });
+    this.storePending(pending.slice(-200));
+    this.flushLogs();
+  }
 
-clearLogs(): void {
-  localStorage.removeItem('appLogs');
-}
+  private pendingLogs(): { action: string; at: string }[] {
+    try {
+      const list = JSON.parse(localStorage.getItem(GestionService.PENDING_KEY) || '[]');
+      return Array.isArray(list) ? list : [];
+    } catch {
+      return [];
+    }
+  }
+
+  private storePending(list: { action: string; at: string }[]): void {
+    if (list.length) localStorage.setItem(GestionService.PENDING_KEY, JSON.stringify(list));
+    else localStorage.removeItem(GestionService.PENDING_KEY);
+  }
+
+  // Envía las acciones pendientes de a una, en orden. Si falla por conexión o sesión, se reintenta en la próxima.
+  flushLogs(): void {
+    if (this.flushingLogs) return;
+    const next = this.pendingLogs()[0];
+    if (!next) return;
+    this.flushingLogs = true;
+    this.http.post(`${this.apiUrl}/activity`, next).subscribe({
+      next: () => this.afterLog(true),
+      error: (e) => this.afterLog(e?.status === 400 || e?.status === 403 || e?.status === 404 || e?.status === 413), // lo rechazado por inválido se descarta
+    });
+  }
+
+  private afterLog(done: boolean): void {
+    this.flushingLogs = false;
+    if (!done) return;
+    this.storePending(this.pendingLogs().slice(1));
+    this.flushLogs();
+  }
+
+  getLogs(): Observable<{ id?: string; action: string; timestamp: string; userName?: string; device?: string | null }[]> {
+    this.flushLogs();
+    return this.http.get<{ id?: string; action: string; timestamp: string; userName?: string; device?: string | null }[]>(`${this.apiUrl}/activity`);
+  }
+
+  // El historial completo (hasta 90 días) en un archivo que abre Excel
+  exportLogs(): Observable<Blob> {
+    return this.http.get(`${this.apiUrl}/activity/export`, { responseType: 'blob' });
+  }
 
 }

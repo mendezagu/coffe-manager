@@ -1,10 +1,11 @@
+import { of } from 'rxjs';
 import { LogsComponent } from './logs.component';
 
 describe('Historial de acciones', () => {
-  const log = (action: string, day: number) => ({ action, timestamp: new Date(2026, 0, day, 12).toISOString() });
+  const log = (action: string, day: number) => ({ action, timestamp: new Date(2026, 0, day, 12).toISOString(), userName: 'Ana', device: 'Chrome en Android' });
 
-  function build(logs = [log('Se liberó la mesa <strong>4</strong>', 1), log('Se imprimió <strong>el ticket final</strong>', 2)]) {
-    const component = new LogsComponent({ getLogs: () => logs } as any, {} as any, { locked: () => false } as any, {} as any);
+  function build(logs = [log('Se imprimió <strong>el ticket final</strong>', 2), log('Se liberó la mesa <strong>4</strong>', 1)]) {
+    const component = new LogsComponent({ getLogs: () => of(logs) } as any, {} as any, { locked: () => false } as any);
     component.ngOnInit();
     return component;
   }
@@ -13,6 +14,8 @@ describe('Historial de acciones', () => {
     const rows = build().filtered;
     expect(rows.map((r) => r.kind)).toEqual(['print', 'sale']);
     expect(rows[1].text).toBe('Se liberó la mesa 4');
+    expect(rows[1].user).toBe('Ana');
+    expect(rows[1].device).toBe('Chrome en Android');
   });
 
   it('filtra por tipo y por texto, volviendo a la primera página', () => {

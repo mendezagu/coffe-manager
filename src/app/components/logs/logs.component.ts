@@ -1,4 +1,3 @@
-import { ConfirmService } from 'src/app/components/confirm-dialog/confirm-dialog.component';
 import { Component, OnInit } from '@angular/core';
 import { GestionService } from 'src/app/services/gestionService';
 import { SettingsService } from 'src/app/services/settings.service';
@@ -12,6 +11,8 @@ interface LogRow {
   timestamp: string;
   kind: Kind;
   text: string; // la misma frase sin etiquetas, para buscar
+  user: string;
+  device: string;
   time: string;
   dayKey: string;
   dayLabel: string;
@@ -64,7 +65,12 @@ export class LogsComponent implements OnInit {
   page = 1;
   pageSize = 20;
 
-  constructor(private gestionService: GestionService, public settings: SettingsService, public plans: PlanService, private confirmDialog: ConfirmService) {}
+  loading = true;
+  loadError = false;
+  downloading = false;
+  downloadError = false;
+
+  constructor(private gestionService: GestionService, public settings: SettingsService, public plans: PlanService) {}
 
   // El historial es de Pro en adelante. Solo se bloquea cuando ya llegaron los datos del plan (si no, parpadearía al entrar)
   get locked(): boolean {
@@ -72,13 +78,50 @@ export class LogsComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    this.rows = this.gestionService
-      .getLogs()
-      .map((l) => this.toRow(l))
-      .reverse(); // lo más reciente primero
+    this.load();
   }
 
-  private toRow(l: { action: string; timestamp: string }): LogRow {
+  load(): void {
+    this.loading = true;
+    this.loadError = false;
+    this.gestionService.getLogs().subscribe({
+      next: (list) => {
+        // el servidor ya los manda con lo más reciente primero
+        this.rows = list.map((l) => this.toRow(l));
+        this.loading = false;
+      },
+      error: () => {
+        this.loading = false;
+        this.loadError = !this.locked; // si el plan no lo incluye, el aviso de plan ya lo explica
+      },
+    });
+  }
+
+  // Baja el historial completo (hasta 90 días) para guardarlo antes de que se venza
+  download(): void {
+    if (this.downloading) return;
+    this.downloading = true;
+    this.downloadError = false;
+    this.gestionService.exportLogs().subscribe({
+      next: (blob) => {
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `historial-${new Date().toISOString().slice(0, 10)}.csv`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        this.downloading = false;
+      },
+      error: () => {
+        this.downloading = false;
+        this.downloadError = true;
+      },
+    });
+  }
+
+  private toRow(l: { action: string; timestamp: string; userName?: string; device?: string | null }): LogRow {
     const d = new Date(l.timestamp);
     const text = l.action.replace(/<[^>]*>/g, '');
     return {
@@ -86,6 +129,8 @@ export class LogsComponent implements OnInit {
       timestamp: l.timestamp,
       kind: kindOf(text),
       text,
+      user: l.userName || '',
+      device: l.device || '',
       time: isNaN(d.getTime()) ? '' : d.toLocaleTimeString(TZ_LOCALE, { hour: '2-digit', minute: '2-digit' }),
       dayKey: isNaN(d.getTime()) ? 'sin-fecha' : `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`,
       dayLabel: this.dayLabel(d),
@@ -193,17 +238,6 @@ export class LogsComponent implements OnInit {
   setPageSize(size: number | string) {
     this.pageSize = Number(size);
     this.page = 1;
-  }
-
-  clearLogs(): void {
-    this.confirmDialog
-      .ask({ title: 'Borrar el historial', message: 'Se borra todo el historial de acciones. No se puede deshacer.', confirmText: 'Borrar', tone: 'danger', icon: 'delete' })
-      .subscribe((ok) => {
-        if (!ok) return;
-        this.gestionService.clearLogs();
-        this.rows = [];
-        this.page = 1;
-      });
   }
 
   trackRow(_i: number, r: LogRow) {

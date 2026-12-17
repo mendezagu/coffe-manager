@@ -1,12 +1,12 @@
 <div class="w-full min-h-screen bg-sage-100">
-  <app-page-header icon="history" title="Historial de acciones" subtitle="Registro de lo que hizo cada usuario.">
+  <app-page-header icon="history" title="Historial de acciones" subtitle="Qué hizo cada usuario y desde qué dispositivo. Se guardan los últimos 90 días.">
     <div phChips class="contents">
       <span *ngIf="total > 0" class="ph-chip"><b>{{ total }}</b> {{ total === 1 ? 'evento' : 'eventos' }}</span>
     </div>
     <div phActions class="contents">
-      <button *ngIf="total > 0 && !locked" type="button" (click)="clearLogs()" class="ph-btn ph-btn--danger">
-        <mat-icon class="!w-4 !h-4 !text-base" aria-hidden="true">delete_sweep</mat-icon>
-        Borrar historial
+      <button *ngIf="total > 0 && !locked" type="button" (click)="download()" [disabled]="downloading" class="ph-btn">
+        <mat-icon class="!w-4 !h-4 !text-base" aria-hidden="true">download</mat-icon>
+        {{ downloading ? 'Preparando…' : 'Descargar' }}
       </button>
     </div>
   </app-page-header>
@@ -19,8 +19,15 @@
   <div *ngIf="!locked" class="px-4 py-6 sm:px-8 sm:py-8">
     <div class="mx-auto max-w-7xl">
 
+      <p *ngIf="loading" class="m-0 py-10 text-center text-sm text-sage-600">Cargando…</p>
+      <div *ngIf="loadError" role="alert" class="flex flex-wrap items-center gap-3 rounded-2xl bg-cafe-red-50 px-4 py-3 text-sm font-semibold text-cafe-red-700">
+        <span class="min-w-[200px] flex-1">No se pudo cargar el historial. Probá de nuevo.</span>
+        <button type="button" (click)="load()" class="min-h-[44px] rounded-xl border border-cafe-red-200 bg-white px-4 text-sm font-bold text-cafe-red-700">Reintentar</button>
+      </div>
+      <p *ngIf="downloadError" role="alert" class="m-0 mb-3 text-sm font-semibold text-cafe-red-700">No se pudo descargar el historial. Probá de nuevo.</p>
+
       <!-- Sin registros -->
-      <div *ngIf="total === 0" class="flex flex-col items-center justify-center py-16 bg-white rounded-2xl shadow-soft">
+      <div *ngIf="!loading && !loadError && total === 0" class="flex flex-col items-center justify-center py-16 bg-white rounded-2xl shadow-soft">
         <div class="w-16 h-16 rounded-full bg-sage-50 flex items-center justify-center mb-3">
           <mat-icon class="!w-10 !h-10 !text-4xl text-sage-300">inbox</mat-icon>
         </div>
@@ -65,7 +72,7 @@
               </span>
               <div class="min-w-0 flex-1">
                 <p class="m-0 text-sm leading-snug text-sage-700 break-words [&_strong]:font-bold [&_strong]:text-sage-900" [innerHTML]="r.action"></p>
-                <p class="m-0 mt-0.5 text-xs font-bold uppercase tracking-wide text-sage-400">{{ styles[r.kind].label }}</p>
+                <p class="m-0 mt-0.5 text-xs font-bold uppercase tracking-wide text-sage-400">{{ styles[r.kind].label }}<ng-container *ngIf="r.user"> · <span class="normal-case">{{ r.user }}<ng-container *ngIf="r.device"> · {{ r.device }}</ng-container></span></ng-container></p>
               </div>
               <time class="flex-none pt-0.5 text-sm font-medium text-sage-700 tabular-nums" [attr.datetime]="r.timestamp">{{ r.time }}</time>
             </li>
