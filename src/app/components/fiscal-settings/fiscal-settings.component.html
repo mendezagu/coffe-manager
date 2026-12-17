@@ -15,6 +15,11 @@
         <div role="heading" aria-level="2" class="font-jakarta text-base font-bold text-sage-900">Datos para facturar</div>
         <div class="mb-[16px] mt-[4px] text-sm text-sage-600">Tienen que coincidir con lo que figura en ARCA. Con tu condición se emiten {{ invoiceLetter }}.</div>
 
+        <div *ngIf="canUseTicketData" class="mb-[14px] mt-[0px] flex flex-wrap items-center gap-[10px] rounded-xl bg-sage-50 px-[14px] py-[10px]">
+          <span class="min-w-[200px] flex-1 text-sm text-sage-700">Ya cargaste razón social, CUIT y domicilio para el ticket. ¿Son los mismos que figuran en ARCA?</span>
+          <button type="button" (click)="useTicketData()" class="min-h-[40px] rounded-xl border-[1px] border-solid border-sage-300 bg-white px-[14px] text-sm font-bold text-sage-800 hover:bg-sage-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cafe-green-700">Usar los datos del ticket</button>
+        </div>
+
         <div class="mb-[14px] mt-[0px] text-sm text-sage-600">Los campos con <span class="text-cafe-red-700">*</span> son obligatorios.</div>
 
         <div class="grid gap-[14px] sm:grid-cols-2">

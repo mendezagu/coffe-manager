@@ -6,6 +6,27 @@ import { environment } from 'src/environments/environment';
 import { UserService } from './user.service';
 
 // Datos del negocio: marca, datos para tickets, moneda y turnos. Vienen de la API (por negocio).
+// Mensaje al pie que sale SIEMPRE en el ticket (el negocio puede sumar más líneas, pero estas no se pueden quitar)
+export const DEFAULT_TICKET_FOOTER = ['Documento no válido como factura.', 'Puede solicitar su factura en el mostrador.'];
+
+const plain = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+// ¿Es una de las líneas fijas, o una variante vieja de lo mismo ("Documento no valido como factura", "Pedí tu factura en el mostrador")?
+const isFixedLine = (line: string) => {
+  const t = plain(line);
+  return t.includes('no valido como factura') || t.includes('factura en el mostrador');
+};
+
+// Lo que escribió el negocio, sin las líneas fijas ni renglones vacíos (es lo que se guarda)
+export function customFooterLines(custom: string | null | undefined): string[] {
+  return (custom || '').split('\n').map((l) => l.trim()).filter((l) => l && !isFixedLine(l));
+}
+
+// Las líneas del pie del ticket: las fijas primero y, después, las del negocio
+export function ticketFooterLines(custom: string | null | undefined): string[] {
+  return [...DEFAULT_TICKET_FOOTER, ...customFooterLines(custom)];
+}
+
 export interface TenantSettings {
   id: string;
   name: string;
@@ -245,7 +266,7 @@ export class SettingsService {
       s.postalCode ? `CP: ${s.postalCode}` : '',
       s.city,
       s.phone ? `Tel: ${s.phone}` : '',
-      ...(s.ticketFooter || '').split('\n'),
+      ...ticketFooterLines(s.ticketFooter),
     ]
       .map((l) => l.trim())
       .filter(Boolean);

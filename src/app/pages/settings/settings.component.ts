@@ -1,6 +1,6 @@
 import { Component, OnInit } from '@angular/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { SettingsService, SettingsUpdate, TenantSettings } from 'src/app/services/settings.service';
+import { SettingsService, customFooterLines, DEFAULT_TICKET_FOOTER, ticketFooterLines, SettingsUpdate, TenantSettings } from 'src/app/services/settings.service';
 import { QrService } from 'src/app/services/qr.service';
 import { BrandImages, BrandKind, MenuImageService } from 'src/app/services/menu-image.service';
 import { COVER_ASPECTS, BACKGROUND_ASPECTS, ImageCropService } from 'src/app/components/image-crop-dialog/image-crop-dialog.component';
@@ -319,7 +319,8 @@ export class SettingsComponent implements OnInit {
     this.settings.refresh().subscribe({
       next: (s) => {
       const { id, ...rest } = s;
-      this.form = { ...rest };
+      // en el campo queda solo lo que agrega el negocio: las líneas fijas se muestran aparte y salen siempre
+      this.form = { ...rest, ticketFooter: customFooterLines(rest.ticketFooter).join('\n') };
       this.region = `${s.currencyCode}|${s.locale}`;
       if (!REGIONS.some((r) => `${r.currencyCode}|${r.locale}` === this.region)) {
         this.regions = [...REGIONS, { label: `Personalizada (${s.currencyCode}, ${s.locale})`, currencyCode: s.currencyCode, locale: s.locale }];
@@ -334,6 +335,8 @@ export class SettingsComponent implements OnInit {
   }
 
   // Vista previa del encabezado del ticket con lo que se está escribiendo
+  readonly fixedFooter = DEFAULT_TICKET_FOOTER;
+
   get previewLines(): string[] {
     const f = this.form;
     if (!f) return [];
@@ -344,7 +347,7 @@ export class SettingsComponent implements OnInit {
       f.postalCode ? `CP: ${f.postalCode}` : '',
       f.city,
       f.phone ? `Tel: ${f.phone}` : '',
-      ...(f.ticketFooter || '').split('\n'),
+      ...ticketFooterLines(f.ticketFooter),
     ]
       .map((l) => l.trim())
       .filter(Boolean);

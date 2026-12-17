@@ -2,6 +2,7 @@ import { Component, OnInit } from '@angular/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { FiscalCheck, FiscalData, FiscalService, FiscalView } from 'src/app/services/fiscal.service';
 import { PlanService } from 'src/app/services/plan.service';
+import { SettingsService } from 'src/app/services/settings.service';
 
 // Mi negocio → Facturación: datos fiscales y prueba de conexión con ARCA
 @Component({
@@ -22,7 +23,7 @@ export class FiscalSettingsComponent implements OnInit {
     { value: 'always', label: 'Facturar todas las ventas', hint: 'Cada cobro emite su factura sin marcarlo, también los pedidos de la tienda online.' },
   ];
 
-  constructor(private fiscal: FiscalService, public plans: PlanService, private snack: MatSnackBar) {}
+  constructor(private fiscal: FiscalService, public plans: PlanService, private snack: MatSnackBar, private settings: SettingsService) {}
 
   ngOnInit(): void {
     if (!this.plans.locked('invoicing')) this.load();
@@ -40,6 +41,33 @@ export class FiscalSettingsComponent implements OnInit {
     this.view = view;
     const { condition, cuit, pointOfSale, legalName, address, grossIncome, activityStart, invoiceMode } = view;
     this.form = { condition, cuit, pointOfSale, legalName, address, grossIncome, activityStart, invoiceMode };
+  }
+
+  // Los datos que el negocio ya cargó para el ticket (Mi negocio → Negocio): se pueden reutilizar acá
+  get ticketData(): { legalName: string; cuit: string; address: string } | null {
+    const t = this.settings.value;
+    const label = (t.taxIdLabel || 'CUIT').trim().toUpperCase();
+    const digits = label === 'CUIT' ? (t.taxId || '').replace(/\D/g, '') : '';
+    const address = [t.address, t.city].map((x) => (x || '').trim()).filter(Boolean).join(', ');
+    const data = { legalName: (t.legalName || '').trim(), cuit: digits.length === 11 ? digits : '', address };
+    return data.legalName || data.cuit || data.address ? data : null;
+  }
+
+  // ¿Hay algo del ticket para copiar que todavía no está igual acá?
+  get canUseTicketData(): boolean {
+    const t = this.ticketData;
+    const f = this.form;
+    if (!t || !f) return false;
+    return (!!t.legalName && t.legalName !== f.legalName) || (!!t.cuit && t.cuit !== f.cuit) || (!!t.address && t.address !== f.address);
+  }
+
+  // Copia razón social, CUIT y domicilio del ticket (solo lo que tiene valor); después se revisa y se guarda
+  useTicketData(): void {
+    const t = this.ticketData;
+    if (!t || !this.form) return;
+    if (t.legalName) this.form.legalName = t.legalName;
+    if (t.cuit) this.form.cuit = t.cuit;
+    if (t.address) this.form.address = t.address;
   }
 
   // Hay cambios sin guardar: la prueba usa lo guardado
