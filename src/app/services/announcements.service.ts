@@ -9,6 +9,10 @@ export interface Announcement {
   title: string;
   body: string;
   images: { key: string; url: string | null }[];
+  // PDF para descargar (por ejemplo, un instructivo)
+  attachments?: { key: string; name: string; url: string | null }[];
+  // true = los PDF se pueden descargar; si no, solo se ven
+  downloadable?: boolean;
   important: boolean;
   // false = no mostrar la etiqueta "Importante" (por defecto se muestra)
   showTag?: boolean;
@@ -43,6 +47,11 @@ export class AnnouncementsService {
 
   list(): Observable<Announcement[]> {
     return this.http.get<Announcement[]>(this.url);
+  }
+
+  // Baja el PDF número `index` de una novedad descargable
+  downloadFile(id: string, index: number): Observable<Blob> {
+    return this.http.get(`${this.url}/${encodeURIComponent(id)}/files/${index}`, { responseType: 'blob' });
   }
 
   markRead(id: string): Observable<unknown> {

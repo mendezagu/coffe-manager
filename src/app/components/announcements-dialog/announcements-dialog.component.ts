@@ -72,6 +72,33 @@ export class AnnouncementsDialogComponent implements OnInit {
     this.ref.close();
   }
 
+  // Baja el PDF a la computadora o al celular (el servidor lo manda como descarga)
+  downloading: string | null = null;
+  downloadError = false;
+
+  download(a: Announcement, index: number): void {
+    const name = a.attachments?.[index]?.name || 'archivo.pdf';
+    this.downloading = a.id + ':' + index;
+    this.downloadError = false;
+    this.news.downloadFile(a.id, index).subscribe({
+      next: (blob) => {
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = name;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        this.downloading = null;
+      },
+      error: () => {
+        this.downloading = null;
+        this.downloadError = true;
+      },
+    });
+  }
+
   // El texto con negrita, cursiva y listas (ya escapado: no hay forma de colar código)
   rich = richText;
 

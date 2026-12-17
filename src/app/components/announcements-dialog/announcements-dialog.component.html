@@ -41,6 +41,25 @@
           <img *ngIf="img.url" [src]="img.url" alt="" loading="lazy" class="block h-auto w-full object-cover" />
         </button>
       </div>
+
+      <div *ngIf="a.attachments?.length" class="mt-3 flex flex-col gap-2">
+        <ng-container *ngFor="let f of a.attachments; let i = index">
+          <!-- Descargable: botón que baja el PDF -->
+          <button *ngIf="a.downloadable" type="button" (click)="download(a, i)" [disabled]="downloading === a.id + ':' + i"
+            class="flex min-h-[44px] w-full items-center gap-2 rounded-xl border border-sage-200 bg-sage-50 px-3 py-2 text-left text-sm font-semibold text-sage-800 hover:bg-sage-100 disabled:opacity-60">
+            <mat-icon class="!h-5 !w-5 flex-none !text-xl text-cafe-red-700" aria-hidden="true">picture_as_pdf</mat-icon>
+            <span class="min-w-0 flex-1 break-words">{{ f.name }}</span>
+            <span class="flex flex-none items-center gap-1 text-cafe-green-700"><mat-icon class="!h-5 !w-5 !text-xl" aria-hidden="true">download</mat-icon>{{ downloading === a.id + ':' + i ? 'Bajando…' : 'Descargar' }}</span>
+          </button>
+          <!-- No descargable: solo se mira en pantalla -->
+          <a *ngIf="!a.downloadable && f.url" [href]="f.url" target="_blank" rel="noopener" class="flex min-h-[44px] items-center gap-2 rounded-xl border border-sage-200 bg-sage-50 px-3 py-2 text-sm font-semibold text-sage-800 no-underline hover:bg-sage-100">
+            <mat-icon class="!h-5 !w-5 flex-none !text-xl text-cafe-red-700" aria-hidden="true">picture_as_pdf</mat-icon>
+            <span class="min-w-0 flex-1 break-words">{{ f.name }}</span>
+            <span class="flex flex-none items-center gap-1 text-sage-600"><mat-icon class="!h-5 !w-5 !text-xl" aria-hidden="true">visibility</mat-icon>Ver</span>
+          </a>
+        </ng-container>
+        <p *ngIf="downloadError" role="alert" class="m-0 text-sm text-cafe-red-700">No se pudo descargar el archivo. Probá de nuevo en un rato.</p>
+      </div>
     </article>
   </div>
 
